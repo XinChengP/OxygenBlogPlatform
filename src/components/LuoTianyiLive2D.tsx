@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
-import { getAssetPath } from '../utils/assetUtils';
 import { live2dEventEmitter } from '../utils/live2dEventEmitter';
 import live2dMessageManager, { Live2DMessageHelper } from '../utils/live2dMessageManager';
-import { InteractionMessages } from '../setting/live2dMessages';
+import { InteractionMessages, WeatherMessages, ContextAwareMessages, getRandomMessage, renderMessageTemplate } from '../setting/live2dMessages';
 import { useLive2DLoader } from '../hooks/useLive2DLoader';
+import { useAmbientWeather } from '../hooks/useAmbientWeather';
 import { fetchHitokoto } from '../utils/live2dHitokoto';
 import {
   getLive2DVisibility,
@@ -121,6 +121,11 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
   // 切主题后组件不重渲染，类名停留在旧主题直到下一次无关更新）
   const [themeClass, setThemeClass] = useState('');
   const pageStartTimeRef = useRef(Date.now());
+  const weatherMessageShownRef = useRef(false);
+  const lateNightMessageShownRef = useRef(false);
+
+  // 天气联动：桌面端才请求；移动端/隐藏时 hook 内部直接跳过
+  const ambientWeather = useAmbientWeather(!hidden && !isMobileDevice);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -137,6 +142,108 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
     fadeTimeoutRef.current = setTimeout(() => setMessageOpacity(0), duration);
   }, []);
+
+  /** 天气播报：悬停胶囊点击和首次自动提醒共用 */
+  const showWeatherMessage = useCallback(() => {
+    if (!ambientWeather) return;
+
+    const config = WeatherMessages[ambientWeather.kind];
+    const text = renderMessageTemplate(getRandomMessage(config), {
+      temp: String(Math.round(ambientWeather.temperature)),
+    });
+
+    live2dMessageManager.showMessage(
+      text,
+      config.duration,
+      config.priority
+    );
+  }, [ambientWeather]);
+
+  /*
+    天气首次提醒：等模型加载完、欢迎语让位之后再出现，每个标签页会话一次。
+    深夜/天气同时命中时，深夜提醒由 live2dContextTracker 的 23:00–06:00
+    上下文消息负责，这里只播天气，避免两套逻辑抢同一句话。
+  */
+  useEffect(() => {
+    if (
+      !ambientWeather ||
+      hidden ||
+      isMobileDevice ||
+      !isVisible ||
+      !isModelReady
+    ) {
+      return;
+    }
+    if (weatherMessageShownRef.current) return;
+
+    try {
+      if (window.sessionStorage.getItem('live2d-weather-ambient')) {
+        return;
+      }
+    } catch {
+      // 隐私模式下 sessionStorage 可能不可用，本次照常提醒
+    }
+
+    const timer = window.setTimeout(() => {
+      weatherMessageShownRef.current = true;
+      try {
+        window.sessionStorage.setItem('live2d-weather-ambient', '1');
+      } catch {
+        // ignore
+      }
+      showWeatherMessage();
+    }, 7000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    ambientWeather,
+    hidden,
+    isMobileDevice,
+    isVisible,
+    isModelReady,
+    showWeatherMessage,
+  ]);
+
+  /*
+    深夜提醒：23:00–06:00 首次进入页面时主动说一句，每个标签页会话一次。
+    13 秒是给欢迎语和天气播报让位；写入 sessionStorage 后，
+    上下文追踪器的 LATE_NIGHT 会跳过本会话，避免重复提醒。
+  */
+  useEffect(() => {
+    if (hidden || isMobileDevice || !isVisible || !isModelReady) {
+      return;
+    }
+    if (lateNightMessageShownRef.current) return;
+
+    const hour = new Date().getHours();
+    if (!(hour >= 23 || hour < 6)) return;
+
+    try {
+      if (window.sessionStorage.getItem('live2d-late-night-ambient')) {
+        return;
+      }
+    } catch {
+      // 隐私模式下 sessionStorage 不可用，本次照常提醒
+    }
+
+    const timer = window.setTimeout(() => {
+      lateNightMessageShownRef.current = true;
+      try {
+        window.sessionStorage.setItem('live2d-late-night-ambient', '1');
+      } catch {
+        // ignore
+      }
+
+      const config = ContextAwareMessages.LATE_NIGHT;
+      live2dMessageManager.showMessage(
+        getRandomMessage(config),
+        config.duration,
+        config.priority
+      );
+    }, 13000);
+
+    return () => window.clearTimeout(timer);
+  }, [hidden, isMobileDevice, isVisible, isModelReady]);
 
   const updateMessage = useCallback(
     (newMessage: string, type: 'normal' | 'interaction' | 'fireworks' = 'normal', duration: number = 5000, action?: () => void) => {
@@ -534,7 +641,6 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
         />
 
         <Live2DControls
-          isVisible={isVisible}
           isLoading={isLoading}
           onToggle={toggleVisibility}
           onRefresh={refreshLive2D}

@@ -3,7 +3,6 @@
 import React from 'react';
 
 interface Live2DControlsProps {
-  isVisible: boolean;
   isLoading: boolean;
   onToggle: () => void;
   onRefresh: () => void;
@@ -16,10 +15,9 @@ interface Live2DControlsProps {
 
 /**
  * Live2D 控制按钮组件
- * 包含隐藏/显示按钮、刷新按钮和「问天依」AI 问答入口
+ * 包含隐藏/显示、刷新和「问天依」入口
  */
 export default function Live2DControls({
-  isVisible,
   isLoading,
   onToggle,
   onRefresh,

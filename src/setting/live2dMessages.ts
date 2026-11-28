@@ -881,6 +881,101 @@ export const GuessSongMessages = {
 } as const;
 
 /**
+ * 天气联动消息配置
+ *
+ * 由 Live2D 天气 hook 根据当前天气码/温度选择一组文案；
+ * {temp} 会被替换成取整后的摄氏温度。
+ * 只做"轻提醒"，不播报完整天气预报，避免打断阅读。
+ */
+export const WeatherMessages = {
+  rain: {
+    messages: [
+      '外面在下雨，出门记得带伞～',
+      '听见雨声了吗？出门别忘了伞～',
+      '下雨天和天依的歌更配哦，记得带伞～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  },
+  snow: {
+    messages: [
+      '外面下雪啦！路滑，注意保暖～',
+      '下雪了，天依想和你一起看～',
+      '雪天慢慢走，别滑倒哦～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  },
+  storm: {
+    messages: [
+      '外面打雷了，注意安全，别站在窗边～',
+      '雷雨天气，出门要小心哦～'
+    ],
+    duration: MessageDuration.LONG,
+    priority: MessagePriority.MEDIUM
+  },
+  fog: {
+    messages: [
+      '外面有雾，出门慢一点～',
+      '雾蒙蒙的，注意安全～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  },
+  hot: {
+    messages: [
+      '现在 {temp}°C，好热，记得多喝水～',
+      '外面 {temp}°C，天依提醒你补水～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  },
+  cold: {
+    messages: [
+      '现在只有 {temp}°C，注意保暖～',
+      '降温啦，现在 {temp}°C，多穿一点～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  },
+  clear: {
+    messages: [
+      '现在天气不错，{temp}°C，适合出去走走～',
+      '阳光正好，{temp}°C，天依也想出门～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.LOW
+  },
+  cloudy: {
+    messages: [
+      '现在多云，{temp}°C，适合窝在家里听歌～',
+      '云层厚厚的，{temp}°C，出门带件外套吧～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.LOW
+  },
+  night: {
+    messages: [
+      '今晚夜色不错，{temp}°C，天依陪你待一会儿～',
+      '夜深了，现在 {temp}°C，记得早点休息～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.LOW
+  },
+  wind: {
+    messages: [
+      '现在风有点大，{temp}°C，注意保暖～',
+      '风有点大，出门注意别被吹跑啦～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
+  }
+} as const;
+
+/** 天气类型：与 WeatherMessages 的键一一对应 */
+export type WeatherKind = keyof typeof WeatherMessages;
+
+/**
  * ============================================================
  * 彩蛋消息配置中心
  * 所有彩蛋消息集中在这里，方便统一查阅与管理

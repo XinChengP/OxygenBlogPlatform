@@ -193,6 +193,18 @@ export const EXTERNAL_SOURCES: ExternalSource[] = [
     directives: ['frame-src'],
   },
 
+  // ===== 天气联动 =====
+  {
+    origin: 'https://ipwho.is',
+    desc: 'Live2D 天气联动：按 IP 获取城市级坐标（仅用于天气，不保存 IP）',
+    directives: ['connect-src'],
+  },
+  {
+    origin: 'https://api.open-meteo.com',
+    desc: 'Live2D 天气联动：Open-Meteo 当前温度/天气码',
+    directives: ['connect-src'],
+  },
+
   // ===== 本地开发 =====
   {
     origin: 'http://localhost:*',

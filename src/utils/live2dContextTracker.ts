@@ -77,7 +77,8 @@ export class Live2DContextTracker {
 
   private getTimeOfDay(): 'morning' | 'afternoon' | 'evening' | 'night' {
     const hour = new Date().getHours();
-    if (hour < 6) return 'night';
+    // 23:00 起算深夜：天依在 23 点就该开始催睡了，而不是等到 0 点
+    if (hour >= 23 || hour < 6) return 'night';
     if (hour < 12) return 'morning';
     if (hour < 18) return 'afternoon';
     return 'evening';
@@ -85,7 +86,7 @@ export class Live2DContextTracker {
 
   private isLateNight(): boolean {
     const hour = new Date().getHours();
-    return hour >= 0 && hour < 6;
+    return hour >= 23 || hour < 6;
   }
 
   private setupEventListeners(): void {

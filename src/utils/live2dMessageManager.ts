@@ -27,6 +27,7 @@ import {
   ChangelogsMessages,
   RocoSimulatorMessages,
   ExternalLinkMessages,
+  ContextAwareMessages,
   getTimeGreetingConfig,
   getPageMessageConfig,
   getHolidayMessageConfig,
@@ -525,15 +526,40 @@ class Live2DMessageManager {
   }
 
   /**
+   * 本次会话是否已经由启动时的深夜提醒占位。
+   * 深夜提醒有两种入口：
+   * 1. 页面加载后的一次性 ambient 消息（LuoTianyiLive2D，写入同 key）；
+   * 2. 上下文追踪器在 23:00–06:00 的常规 LATE_NIGHT 消息。
+   * 已走第 1 条时跳过第 2 条，避免一分钟内提醒两遍。
+   */
+  private hasAmbientLateNightMessage(): boolean {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        window.sessionStorage.getItem('live2d-late-night-ambient') === '1'
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 显示上下文感知消息
    * 根据用户行为和上下文智能选择消息
    */
   showContextAwareMessage(context: BehaviorContext): void {
     const config = getContextAwareMessageConfig(context);
-    if (config) {
-      const message = getRandomMessage(config);
-      this.showMessage(message, config.duration, config.priority);
+    if (!config) return;
+
+    if (
+      config === ContextAwareMessages.LATE_NIGHT &&
+      this.hasAmbientLateNightMessage()
+    ) {
+      return;
     }
+
+    const message = getRandomMessage(config);
+    this.showMessage(message, config.duration, config.priority);
   }
   
   /**
