@@ -98,6 +98,17 @@ const TIMEOUT = '__timeout__';
  */
 const ENDLESS_BATCH_SIZE = 50;
 
+/**
+ * 连对里程碑
+ *
+ * 只在刚达到这些数字时播报一次，替代普通的「答对」消息；
+ * 如果每答对一题都夸一遍，看板娘会变成刷屏机器。
+ */
+const STREAK_MILESTONES: readonly number[] = [3, 5, 10, 20];
+
+/** 图鉴收集里程碑：跨过这些数字时，结算后补一条收集提示 */
+const COLLECT_MILESTONES: readonly number[] = [10, 50, 100, 300];
+
 const PANEL_MOTION = {
   initial: { opacity: 0, y: MOTION_DISTANCE },
   animate: { opacity: 1, y: 0 },
@@ -343,6 +354,8 @@ export default function GuessSongGame() {
   const modeStats = getModeStats(stats, mode);
 
   const startTokenRef = useRef(0);
+  // 本局开始前的图鉴收集数：结算时用来判断是否跨过收集里程碑
+  const collectedBeforeRef = useRef(0);
   // 退出确认弹窗与触发按钮：用于打开时聚焦、关闭时归还焦点
   const exitButtonRef = useRef<HTMLButtonElement>(null);
   const exitDialogRef = useRef<HTMLDivElement>(null);
@@ -452,6 +465,7 @@ export default function GuessSongGame() {
 
       // 直接读一次最新存储，避免「刚玩完立刻再来一局」时 state 还没刷新
       const latestStats = readGuessSongStats();
+      collectedBeforeRef.current = latestStats.collected.length;
 
       /*
         出题来源分流：
@@ -742,9 +756,35 @@ export default function GuessSongGame() {
         // 答对即记入曲库图鉴；同步刷新 stats，让中途退出后菜单数字也是最新的
         recordCollectedSong(currentQuestion.answer.name);
         setStats(readGuessSongStats());
-        notifyTianyi(GuessSongMessages.CORRECT, {
-          song: currentQuestion.answer.name,
-        });
+
+        /*
+          答对反馈按情况分流，保证同一时刻只有一条消息：
+          - 刚达到连对里程碑 → 连对消息（优先）
+          - 限时模式答得快 → 速度消息
+          - 其余 → 普通答对消息
+        */
+        let streak = 0;
+        for (let i = answers.length - 1; i >= 0; i -= 1) {
+          if (!answers[i]) break;
+          streak += 1;
+        }
+        streak += 1; // 加上当前这一题
+
+        const fastAnswer =
+          mode === 'timed' && timerStarted && countdown.remainingRatio >= 0.5;
+
+        if (STREAK_MILESTONES.includes(streak)) {
+          notifyTianyi(GuessSongMessages.STREAK, { streak: String(streak) });
+        } else if (fastAnswer) {
+          notifyTianyi(GuessSongMessages.FAST, {
+            song: currentQuestion.answer.name,
+            seconds: String(Math.ceil(countdown.remainingMs / 1000)),
+          });
+        } else {
+          notifyTianyi(GuessSongMessages.CORRECT, {
+            song: currentQuestion.answer.name,
+          });
+        }
       } else {
         notifyTianyi(GuessSongMessages.WRONG, {
           song: currentQuestion.answer.name,
@@ -760,7 +800,9 @@ export default function GuessSongGame() {
       notifyTianyi,
       mode,
       timerStarted,
+      answers,
       countdown.remainingRatio,
+      countdown.remainingMs,
     ]
   );
 
@@ -819,6 +861,9 @@ export default function GuessSongGame() {
       const practice =
         mode === 'daily' && getTodayDailyRecord(readGuessSongStats()) !== null;
 
+      // 练习局不写存储，图鉴数量取当前 state；正常局以保存后的统计为准
+      let collectedCount = stats.collected.length;
+
       if (practice) {
         setIsPracticeRun(true);
         setPhase('result');
@@ -833,17 +878,44 @@ export default function GuessSongGame() {
           ),
           correctNames,
         });
+        collectedCount = result.stats.collected.length;
         setStats(result.stats);
         setIsNewBest(result.isNewBest);
         setIsPracticeRun(false);
         setPhase('result');
       }
 
-      notifyTianyi(GuessSongMessages.FINISH, {
-        correct: String(correct),
-        total: String(total),
-        score: String(score),
-      });
+      // 结算称号在这里重新算一次：rank 派生值声明在下方，闭包里直接引用会踩 TDZ
+      const rankTitle =
+        mode === 'endless'
+          ? getEndlessRankTitle(correct).title
+          : getRankTitle(correct, total).title;
+
+      // 每日挑战用专属收尾文案；其他模式用通用结算
+      notifyTianyi(
+        mode === 'daily'
+          ? GuessSongMessages.DAILY_DONE
+          : GuessSongMessages.FINISH,
+        {
+          correct: String(correct),
+          total: String(total),
+          score: String(score),
+          rank: rankTitle,
+          collected: String(collectedCount),
+        }
+      );
+
+      // 图鉴刚跨过里程碑：补一条收集提示，消息系统会排在结算消息之后
+      const crossedMilestone = COLLECT_MILESTONES.some(
+        (milestone) =>
+          collectedBeforeRef.current < milestone &&
+          collectedCount >= milestone
+      );
+      if (!practice && crossedMilestone) {
+        notifyTianyi(GuessSongMessages.COLLECT, {
+          collected: String(collectedCount),
+        });
+      }
       return;
     }
 
@@ -862,6 +934,7 @@ export default function GuessSongGame() {
     mode,
     selected,
     currentQuestion,
+    stats,
     stop,
     clearError,
     notifyTianyi,

@@ -836,7 +836,15 @@ export const ChangelogsMessages = {
 /**
  * 天依猜歌消息配置
  * 用于 /tools/guess-song 页面的开始、答题反馈与结算提示。
- * 模板变量：{song} 歌名、{correct} 答对数、{total} 总题数、{score} 得分。
+ *
+ * 模板变量：
+ * - {mode} 玩法名、{song} 歌名
+ * - {correct} 答对数、{total} 总题数、{score} 得分、{rank} 结算称号
+ * - {streak} 连对数、{seconds} 限时模式剩余秒数
+ * - {collected} 图鉴已收集首数
+ *
+ * 触发策略：连对里程碑与限时快答会「替代」普通的答对消息，
+ * 图鉴里程碑在结算消息之后排队，避免同一时刻弹出多条。
  */
 export const GuessSongMessages = {
   START: {
@@ -844,7 +852,11 @@ export const GuessSongMessages = {
       '来玩{mode}吧～天依的歌你都认得出来吗？',
       '猜歌挑战开始！这次是{mode}，看看你能答对几首～',
       '准备好了吗？天依要考考你的曲库含量啦！',
-      '听片段猜歌名，10 题一局，慢慢玩～'
+      '听片段猜歌名，慢慢玩，不着急～',
+      '耳机戴好了吗？{mode}要开始咯～',
+      '天依把歌单打乱啦，来猜猜都是哪首？',
+      '今天的曲库已经就位，先从{mode}热热身吧！',
+      '欢迎来到天依的点歌台，{mode}开场～'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.MEDIUM
@@ -854,7 +866,11 @@ export const GuessSongMessages = {
       '答对啦！是《{song}》～',
       '没错没错，《{song}》就是天依唱的！',
       '这都被你听出来了，《{song}》送给你～',
-      '厉害呀，《{song}》答对了！'
+      '厉害呀，《{song}》答对了！',
+      '《{song}》！你果然记得这首～',
+      '耳朵真好，《{song}》一开口就认出来了！',
+      '对了对了，是《{song}》～保持这个手感！',
+      '《{song}》是不是单曲循环过很多遍？'
     ],
     duration: MessageDuration.SHORT,
     priority: MessagePriority.LOW
@@ -864,7 +880,9 @@ export const GuessSongMessages = {
       '不对哦，正确答案是《{song}》～',
       '哎呀，这首是《{song}》啦，再听一次就记住啦！',
       '猜错啦～答案是《{song}》，不许忘记哦！',
-      '没关系，《{song}》下次一定记得住～'
+      '没关系，《{song}》下次一定记得住～',
+      '差一点点，这题是《{song}》，先记进错题本～',
+      '不对不对，是《{song}》～要不要再去听一遍？'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
@@ -875,19 +893,70 @@ export const GuessSongMessages = {
       '时间到～正确答案是《{song}》哦！',
       '哎呀超时啦，这首是《{song}》，记住它～',
       '就差一点点，答案是《{song}》～',
-      '下一题快一点哦，这题是《{song}》！'
+      '下一题快一点哦，这题是《{song}》！',
+      '倒计时归零～《{song}》，下次手速再快些！',
+      '超时啦，不过《{song}》已经记下来了～'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
   },
   FINISH: {
     messages: [
-      '一局结束！答对 {correct}/{total} 题，得分 {score}～',
-      '辛苦啦～这局答对 {correct}/{total} 题，天依给你 {score} 分！',
-      '答对 {correct}/{total} 题！下次一定还能更高～'
+      '一局结束！答对 {correct}/{total} 题，天依给你 {score} 分～',
+      '辛苦啦～答对 {correct}/{total} 题，图鉴已经收下 {collected} 首啦！',
+      '答对 {correct}/{total} 题！下次一定还能更高～',
+      '这局 {correct}/{total}，称号是「{rank}」，服气～',
+      '结算完毕：{correct}/{total} 题，得分 {score}，图鉴 {collected} 首～',
+      '天依记下了，{correct}/{total} 题，图鉴进度 {collected} 首！'
     ],
     duration: MessageDuration.LONG,
     priority: MessagePriority.MEDIUM
+  },
+  // 每日挑战收尾：语气和普通局区分开，强调「今天这一局」
+  DAILY_DONE: {
+    messages: [
+      '今天的每日挑战完成啦！答对 {correct}/{total} 题～',
+      '每日挑战打卡成功！{correct}/{total}，明天还有新题哦～',
+      '今天的题全站一样，你答对了 {correct}/{total} 题！',
+      '今日挑战结束～{correct}/{total} 题，零点见！',
+      '每日挑战收工！{correct}/{total} 题，图鉴 {collected} 首～'
+    ],
+    duration: MessageDuration.LONG,
+    priority: MessagePriority.MEDIUM
+  },
+  // 连对里程碑：只在 3/5/10/20 连对时播报，替代普通的「答对」消息
+  STREAK: {
+    messages: [
+      '连对 {streak} 题啦！手感来了～',
+      '{streak} 连对！天依开始认真了哦～',
+      '已经连对 {streak} 题，停不下来了！',
+      '{streak} 连对达成！稳得像在自家歌单里挑歌～',
+      '连对 {streak} 题！这波节奏很稳～'
+    ],
+    duration: MessageDuration.SHORT,
+    priority: MessagePriority.MEDIUM
+  },
+  // 限时模式快速答对：替代普通的「答对」消息，强调速度
+  FAST: {
+    messages: [
+      '只用了 {seconds} 秒就认出来了，《{song}》！',
+      '好快！《{song}》几乎秒答～',
+      '{seconds} 秒答对《{song}》，这耳朵是调音台吧！',
+      '手速和耳朵都在线，《{song}》只用了 {seconds} 秒！'
+    ],
+    duration: MessageDuration.SHORT,
+    priority: MessagePriority.LOW
+  },
+  // 图鉴收集里程碑：结算后排队播报，不抢成绩消息
+  COLLECT: {
+    messages: [
+      '图鉴凑齐 {collected} 首啦！继续把剩下的都听完吧～',
+      '曲库图鉴已经收集 {collected} 首了，厉害！',
+      '{collected} 首达成！天依的曲库还有好多没被翻出来哦～',
+      '收集到 {collected} 首啦，图鉴又厚了一页～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.NORMAL
   }
 } as const;
 
