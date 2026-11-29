@@ -42,13 +42,13 @@ export default function GuessSongPage() {
       className={`min-h-screen transition-colors duration-300 ${containerStyle.className}`}
       style={containerStyle.style}
     >
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* 与其他工具子页面保持一致：lg 标题档、mb-8 间距、描述不覆盖默认样式 */}
         <PageHeader
           title="天依猜歌"
           description="听副歌、听前奏、看歌词，猜出天依的歌名"
-          descriptionClassName="text-white/85 drop-shadow-[0_1px_4px_rgba(12,40,85,0.6)]"
-          size="md"
-          className="mb-6"
+          size="lg"
+          className="mb-8"
         />
 
         <motion.div

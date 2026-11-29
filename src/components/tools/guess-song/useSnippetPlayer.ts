@@ -41,12 +41,29 @@ export interface UseSnippetPlayerResult {
     startRatio: number,
     seconds?: number
   ) => Promise<void>;
+  /** 预取某首歌的音频，点击播放时可直接复用，省掉首包等待 */
+  preload: (song: GuessSong) => void;
   stop: () => void;
   clearError: () => void;
 }
 
 /** 元数据迟迟不返回时不要无限转圈 */
 const LOAD_TIMEOUT_MS = 12000;
+
+/** 预取缓存最多保留几首，超出时先销毁最早创建的，避免内存与流量无限增长 */
+const PRELOAD_LIMIT = 3;
+
+/** 把歌曲地址解析成 Audio 可用的绝对地址，getAssetPath 负责兼容部署 basePath */
+function resolveAudioUrl(rawUrl: string): string {
+  return new URL(getAssetPath(rawUrl), window.location.href).href;
+}
+
+/** 释放一个 audio 元素占用的解码与网络资源 */
+function disposeAudio(audio: HTMLAudioElement): void {
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+}
 
 export function useSnippetPlayer(): UseSnippetPlayerResult {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -57,6 +74,8 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
   const resumeMusicRef = useRef(false);
   // 每次 play/stop 自增，旧音频的异步回调据此失效
   const playTokenRef = useRef(0);
+  // 预取缓存：题面一出现就把音频挂上，点击播放时直接复用同一个元素
+  const preloadCacheRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   const [status, setStatus] = useState<SnippetStatus>('idle');
   const [progress, setProgress] = useState(0);
@@ -118,6 +137,53 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
     setError(null);
   }, []);
 
+  /**
+   * 预取音频
+   *
+   * 只创建元素并挂着地址，不播放，所以不会触发自动播放策略；
+   * 玩家真正点「播放片段」时，play() 会把它从缓存里取出来直接播。
+   */
+  const preload = useCallback((song: GuessSong) => {
+    if (typeof window === 'undefined') return;
+
+    // 开了省流量模式或网络极慢时不预取，避免白白消耗用户流量
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (connection?.saveData) return;
+    if (connection?.effectiveType && /(^|-)2g$/.test(connection.effectiveType)) {
+      return;
+    }
+
+    let resolved: string;
+    try {
+      resolved = resolveAudioUrl(song.url);
+    } catch {
+      return;
+    }
+
+    const cache = preloadCacheRef.current;
+    if (cache.has(resolved)) return;
+
+    // 缓存满了先丢最早的一首，保证只保留最近几题
+    if (cache.size >= PRELOAD_LIMIT) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) {
+        const oldest = cache.get(oldestKey);
+        if (oldest) disposeAudio(oldest);
+        cache.delete(oldestKey);
+      }
+    }
+
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = resolved;
+    audio.load();
+    cache.set(resolved, audio);
+  }, []);
+
   const play = useCallback(
     async (song: GuessSong, startRatio: number, seconds = SNIPPET_SECONDS) => {
       // 重新播放时不恢复侧边音乐，避免中间闪一下上一首
@@ -126,19 +192,26 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
 
       const length = Math.max(1, seconds);
       const token = playTokenRef.current;
-      const audio = new Audio();
-      audio.preload = 'auto';
-      audio.volume = 0.85;
 
+      let resolved: string;
       try {
-        audio.src = new URL(
-          getAssetPath(song.url),
-          window.location.href
-        ).href;
+        resolved = resolveAudioUrl(song.url);
       } catch {
         setStatus('idle');
         setError('音频地址无效，换一首试试');
         throw new SnippetPlaybackError('音频地址无效，换一首试试', 'invalid');
+      }
+
+      // 命中预取缓存就复用同一个元素：元数据可能已经在本地，点击后能立刻出声
+      const preloadCache = preloadCacheRef.current;
+      const preloaded = preloadCache.get(resolved);
+      preloadCache.delete(resolved);
+
+      const audio = preloaded ?? new Audio();
+      audio.preload = 'auto';
+      audio.volume = 0.85;
+      if (!preloaded) {
+        audio.src = resolved;
       }
 
       audioRef.current = audio;
@@ -259,8 +332,16 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
 
               resolve();
             })
-            .catch(() => {
-              fail('浏览器拦住了播放，再点一次播放片段', 'blocked');
+            .catch((playError: unknown) => {
+              // 只有「浏览器自动播放策略拦截」才值得让用户再点一次，
+              // 地址过期、格式不支持等情况交给上层换题或刷新曲库
+              const errorName =
+                playError instanceof DOMException ? playError.name : '';
+              if (errorName === 'NotAllowedError') {
+                fail('浏览器拦住了播放，再点一次播放片段', 'blocked');
+                return;
+              }
+              fail('音频加载失败，换一首试试');
             });
         };
 
@@ -268,7 +349,18 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
           fail('音频加载超时，换一首试试', 'timeout');
         }, LOAD_TIMEOUT_MS);
 
-        audio.addEventListener('loadedmetadata', onLoaded, { once: true });
+        // 预取过的元素可能已经拿到元数据（甚至已经出错），
+        // 这些情况下 loadedmetadata 不会再触发，需要立即走对应分支
+        if (audio.error) {
+          fail('音频加载失败，换一首试试');
+          return;
+        }
+        if (audio.readyState >= 1) {
+          // 1 = HAVE_METADATA，元素里已有 duration，可以直接 seek 播放
+          onLoaded();
+        } else {
+          audio.addEventListener('loadedmetadata', onLoaded, { once: true });
+        }
         audio.addEventListener('error', onError, { once: true });
         audio.addEventListener('ended', onEnded, { once: true });
       });
@@ -278,10 +370,16 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
 
   // 离开页面时确保音频和定时器都释放；若暂停过侧边播放器则恢复
   useEffect(() => {
+    const preloadCache = preloadCacheRef.current;
     return () => {
       stopInternal(true);
+      // 还没被播放用掉的预取元素也一并销毁，避免离开页面后仍在后台缓冲
+      for (const audio of preloadCache.values()) {
+        disposeAudio(audio);
+      }
+      preloadCache.clear();
     };
   }, [stopInternal]);
 
-  return { status, progress, error, play, stop, clearError };
+  return { status, progress, error, play, preload, stop, clearError };
 }

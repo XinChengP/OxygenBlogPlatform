@@ -869,6 +869,17 @@ export const GuessSongMessages = {
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
   },
+  // 限时模式超时：和答错区分开，避免玩家以为自己点错了选项
+  TIMEOUT: {
+    messages: [
+      '时间到～正确答案是《{song}》哦！',
+      '哎呀超时啦，这首是《{song}》，记住它～',
+      '就差一点点，答案是《{song}》～',
+      '下一题快一点哦，这题是《{song}》！'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.LOW
+  },
   FINISH: {
     messages: [
       '一局结束！答对 {correct}/{total} 题，得分 {score}～',

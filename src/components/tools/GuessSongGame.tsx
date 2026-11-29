@@ -22,11 +22,13 @@ import {
   Quote,
   RotateCcw,
   Sparkles,
+  Timer,
   Trophy,
   X,
 } from 'lucide-react';
 import { musicConfigManager } from '@/utils/musicConfigManager';
 import { cn } from '@/utils/cn';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import {
   MOTION_DISTANCE,
   MOTION_DURATION,
@@ -47,22 +49,33 @@ import {
   buildQuestions,
   createAudioPrompt,
   DEFAULT_GUESS_MODE,
+  getEndlessRankTitle,
   getGuessModeConfig,
+  getQuestionScore,
   getRankTitle,
   GUESS_MODES,
   normalizeSongBank,
   OPTIONS_PER_QUESTION,
   QUESTIONS_PER_GAME,
   shuffle,
+  TIMED_MODE_SECONDS,
   type GuessMode,
   type GuessQuestion,
   type GuessSong,
   type GuessPrompt,
 } from './guess-song/songBank';
 import { hydrateLyricPrompts } from './guess-song/lyrics';
+import { buildDailyQuestions } from './guess-song/dailyChallenge';
+import { useGuessShortcuts } from './guess-song/useGuessShortcuts';
+import { useTimedCountdown } from './guess-song/useTimedCountdown';
+import { playSongInGlobalPlayer } from './guess-song/playerBridge';
+import { WrongAnswerList } from './guess-song/WrongAnswerList';
+import { CollectionPanel } from './guess-song/CollectionPanel';
 import {
   getModeStats,
+  getTodayDailyRecord,
   readGuessSongStats,
+  recordCollectedSong,
   saveGuessSongResult,
   type GuessSongStats,
 } from './guess-song/storage';
@@ -73,6 +86,17 @@ type LocalBankStatus = 'loading' | 'ready' | 'error';
 
 /** 跳过本题用的哨兵值：不等于任何一个选项，但仍会进入「已揭晓」状态 */
 const SKIPPED = '__skipped__';
+
+/** 限时模式超时的哨兵值：和跳过一样判错，但揭晓区文案不同 */
+const TIMEOUT = '__timeout__';
+
+/**
+ * 无尽模式一次预生成多少题
+ *
+ * 不真做「无限」：一次备 50 题已经远超普通玩家的连对能力，
+ * 答完仍未答错（曲库较小时）会按「通关」结算，避免无限追加带来的状态复杂度。
+ */
+const ENDLESS_BATCH_SIZE = 50;
 
 const PANEL_MOTION = {
   initial: { opacity: 0, y: MOTION_DISTANCE },
@@ -91,15 +115,26 @@ function getPromptHint(prompt: GuessPrompt): string {
   return '看这句歌词，猜出歌名';
 }
 
-/** 游戏面板：比通用 glass-card 更实一点，保证压在天空插画上的可读性 */
+/**
+ * 游戏面板容器
+ *
+ * 直接复用全站玻璃令牌 .glass-card-strong（border-color / box-shadow /
+ * backdrop-filter / background 都由 --glass-* 统一提供），
+ * 圆角取全站大面板档 rounded-2xl，避免出现全站唯一的 28px 圆角。
+ */
 const CARD_CLASS =
-  'relative isolate overflow-hidden rounded-[1.75rem] border border-border/70 bg-card/90 backdrop-blur-xl dark:border-white/10';
+  'relative isolate overflow-hidden rounded-2xl border glass-card-strong';
 
+/*
+  按钮统一走全站圆角档 rounded-xl（与弹窗主 CTA 一致），
+  主按钮渐变以品牌色 #66ccff 为中心向两端取亮/暗，
+  保证按钮的"天依蓝"与 --primary 同源，而不是另起一套蓝。
+*/
 const PRIMARY_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7ad6ff] via-[#5cc2f5] to-[#38a9e6] px-6 py-2.5 text-sm font-semibold text-[#0b2b3c] shadow-[0_10px_24px_-12px_rgba(51,170,221,0.9)] transition hover:brightness-105 hover:shadow-[0_14px_30px_-12px_rgba(51,170,221,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:bg-none disabled:bg-muted/70 disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none';
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8fdcff] via-[#66ccff] to-[#3fb0ea] px-6 py-2.5 text-sm font-semibold text-[#0b2b3c] shadow-[0_10px_24px_-12px_rgba(51,170,221,0.9)] transition hover:brightness-105 hover:shadow-[0_14px_30px_-12px_rgba(51,170,221,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:bg-none disabled:bg-muted/70 disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none';
 
 const SECONDARY_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-2 rounded-full border border-border/70 bg-card/60 px-6 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-white/15 dark:bg-white/5';
+  'inline-flex items-center justify-center gap-2 rounded-xl border border-border/70 bg-card/60 px-6 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-white/15 dark:bg-white/5';
 
 const FOCUS_RING_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -174,7 +209,7 @@ function VinylDisc({
 /** 歌词题：把一句歌词做成题面 */
 function LyricPrompt({ line }: { line: string }) {
   return (
-    <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-primary/[0.06] p-3">
+    <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] p-3">
       <Quote className="h-5 w-5 text-primary/60" aria-hidden="true" />
       <p className="line-clamp-5 font-heading text-sm italic leading-relaxed text-foreground sm:text-base">
         {line}
@@ -288,11 +323,29 @@ export default function GuessSongGame() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [mode, setMode] = useState<GuessMode>(DEFAULT_GUESS_MODE);
   const [isPreparing, setIsPreparing] = useState(false);
+  // 本局累计得分：普通模式每题 100，限时模式按剩余时间追加速度奖励
+  const [earnedScore, setEarnedScore] = useState(0);
+  // 本题实际拿到的分数，用于揭晓区显示（限时模式含速度奖励，不是固定 100）
+  const [lastGain, setLastGain] = useState(0);
+  // 限时模式：倒计时是否已由「开始播放」触发；没播放就不走秒，也不给速度奖励
+  const [timerStarted, setTimerStarted] = useState(false);
+  // 退出本局的二次确认
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  // 错题回顾里刚点过「去听」的歌名，用于按钮短暂反馈
+  const [playedWrongName, setPlayedWrongName] = useState<string | null>(null);
+  // 每日挑战重玩标记：当天已挑战过时，本次只算练习，不写入记录
+  const [isPracticeRun, setIsPracticeRun] = useState(false);
+
+  // 退出确认是弹层，打开时锁住背景滚动，避免背后页面跟着滑
+  useBodyScrollLock(showExitConfirm);
 
   const modeConfig = getGuessModeConfig(mode);
   const modeStats = getModeStats(stats, mode);
 
   const startTokenRef = useRef(0);
+  // 退出确认弹窗与触发按钮：用于打开时聚焦、关闭时归还焦点
+  const exitButtonRef = useRef<HTMLButtonElement>(null);
+  const exitDialogRef = useRef<HTMLDivElement>(null);
   const preparingRef = useRef(false);
 
   const lastRefreshAtRef = useRef(0);
@@ -336,6 +389,7 @@ export default function GuessSongGame() {
     progress,
     error: snippetError,
     play,
+    preload,
     stop,
     clearError,
   } = useSnippetPlayer();
@@ -351,7 +405,9 @@ export default function GuessSongGame() {
       .catch(() => [] as GuessSong[]);
 
     const onlinePromise = musicConfigManager
-      .loadOnlineProcessedAudioListAsync({ forceRefresh: true })
+      // 先用播放器已有的 2 分钟缓存，避免每次进页面都打第三方接口；
+      // 真的遇到地址过期时，handleAudioFailure 会强制刷新并整局换新地址
+      .loadOnlineProcessedAudioListAsync({ forceRefresh: false })
       .then((songs) => normalizeSongBank(songs))
       .catch(() => [] as GuessSong[]);
 
@@ -396,10 +452,23 @@ export default function GuessSongGame() {
 
       // 直接读一次最新存储，避免「刚玩完立刻再来一局」时 state 还没刷新
       const latestStats = readGuessSongStats();
-      let nextQuestions = buildQuestions(bank, {
-        avoidNames: latestStats.lastRunNames,
-        mode,
-      });
+
+      /*
+        出题来源分流：
+        - 每日挑战：走当天快照，保证同一天题目稳定（曲库更新也不会让题变掉）；
+        - 无尽挑战：一次备 50 题，答错即止，不走「10 题一局」的固定配额；
+        - 其余模式：常规 10 题。
+      */
+      let nextQuestions: GuessQuestion[];
+      if (mode === 'daily') {
+        nextQuestions = buildDailyQuestions(bank);
+      } else {
+        nextQuestions = buildQuestions(bank, {
+          avoidNames: latestStats.lastRunNames,
+          mode,
+          count: mode === 'endless' ? ENDLESS_BATCH_SIZE : undefined,
+        });
+      }
 
       if (nextQuestions.length === 0) {
         setNotice('曲库里的歌不够出题，换一套曲库试试～');
@@ -439,6 +508,10 @@ export default function GuessSongGame() {
       indexRef.current = 0;
       selectedRef.current = null;
       setIsNewBest(false);
+      setEarnedScore(0);
+      setLastGain(0);
+      setTimerStarted(false);
+      setIsPracticeRun(false);
       setNotice(null);
       setPhase('playing');
 
@@ -456,6 +529,53 @@ export default function GuessSongGame() {
   );
 
   const currentQuestion = questions[index] as GuessQuestion | undefined;
+
+  /**
+   * 限时模式超时
+   *
+   * 判错和「跳过」一致，但揭晓文案要区分开，
+   * 否则玩家会以为自己点错了选项。
+   */
+  const handleTimeout = useCallback(() => {
+    if (selectedRef.current !== null || !currentQuestion) return;
+
+    stop();
+    clearError();
+    setNotice(null);
+    setSelected(TIMEOUT);
+    selectedRef.current = TIMEOUT;
+    setLastGain(0);
+    setAnswers((previous) => {
+      const next = [...previous];
+      next[index] = false;
+      return next;
+    });
+
+    notifyTianyi(GuessSongMessages.TIMEOUT, {
+      song: currentQuestion.answer.name,
+    });
+  }, [currentQuestion, index, stop, clearError, notifyTianyi]);
+
+  // 只有限时模式、答题阶段、还没揭晓、且已经点过播放时才开始走秒
+  // （倒计时按「开始播放」算，题目刚出现时给玩家留出准备时间）
+  const countdown = useTimedCountdown({
+    active:
+      mode === 'timed' &&
+      phase === 'playing' &&
+      selected === null &&
+      timerStarted,
+    durationMs: TIMED_MODE_SECONDS * 1000,
+    resetKey: index,
+    onTimeout: handleTimeout,
+  });
+
+  // 音频真正进入播放状态的那一刻启动倒计时；重复播放不会重置已经开始的计时
+  useEffect(() => {
+    if (mode !== 'timed' || phase !== 'playing') return;
+    if (snippetStatus === 'playing') {
+      setTimerStarted(true);
+    }
+  }, [mode, phase, snippetStatus]);
 
   /**
    * 在线音频失效：先节流刷新一次歌单，把整局题目的签名 URL 都换新；
@@ -596,6 +716,12 @@ export default function GuessSongGame() {
       if (selected !== null || !currentQuestion) return;
 
       const correct = option === currentQuestion.answer.name;
+      // 限时模式按剩余时间追加速度奖励；没播放过片段（计时未开始）只给 100 分
+      const gained = getQuestionScore(
+        mode,
+        correct,
+        mode === 'timed' && timerStarted ? countdown.remainingRatio : 0
+      );
 
       stop();
       clearError();
@@ -607,8 +733,15 @@ export default function GuessSongGame() {
         next[index] = correct;
         return next;
       });
+      if (gained > 0) {
+        setEarnedScore((previous) => previous + gained);
+      }
+      setLastGain(gained);
 
       if (correct) {
+        // 答对即记入曲库图鉴；同步刷新 stats，让中途退出后菜单数字也是最新的
+        recordCollectedSong(currentQuestion.answer.name);
+        setStats(readGuessSongStats());
         notifyTianyi(GuessSongMessages.CORRECT, {
           song: currentQuestion.answer.name,
         });
@@ -618,7 +751,17 @@ export default function GuessSongGame() {
         });
       }
     },
-    [selected, currentQuestion, stop, clearError, index, notifyTianyi]
+    [
+      selected,
+      currentQuestion,
+      stop,
+      clearError,
+      index,
+      notifyTianyi,
+      mode,
+      timerStarted,
+      countdown.remainingRatio,
+    ]
   );
 
   const handleSkip = useCallback(() => {
@@ -629,6 +772,7 @@ export default function GuessSongGame() {
     setNotice(null);
     setSelected(SKIPPED);
     selectedRef.current = SKIPPED;
+    setLastGain(0);
     setAnswers((previous) => {
       const next = [...previous];
       next[index] = false;
@@ -645,21 +789,55 @@ export default function GuessSongGame() {
     clearError();
     setNotice(null);
 
-    if (index + 1 >= questions.length) {
-      const total = questions.length;
-      const correct = answers.filter(Boolean).length;
-      const score = correct * 100;
-      const result = saveGuessSongResult({
-        mode,
-        correct,
-        score,
-        total,
-        answerNames: questions.map((question) => question.answer.name),
-      });
+    /*
+      结束条件按模式分流：
+      - 无尽挑战：当前题答错（含跳过）即结束；答对则继续，题目池用完按通关结算；
+      - 其余模式：答完固定题数结束。
+    */
+    const currentCorrect =
+      currentQuestion !== undefined && selected === currentQuestion.answer.name;
+    const reachedPoolEnd = index + 1 >= questions.length;
+    const shouldFinish =
+      mode === 'endless' ? !currentCorrect || reachedPoolEnd : reachedPoolEnd;
 
-      setStats(result.stats);
-      setIsNewBest(result.isNewBest);
-      setPhase('result');
+    if (shouldFinish) {
+      // 无尽模式只算已出现的题；其他模式按整局题数
+      const total =
+        mode === 'endless' ? Math.max(1, index + 1) : questions.length;
+      const correct = answers.filter(Boolean).length;
+      const score = earnedScore;
+      const answeredQuestions = questions.slice(0, total);
+      // 本局答对的歌名，用于累积曲库图鉴
+      const correctNames = answeredQuestions
+        .filter((_, questionIndex) => answers[questionIndex])
+        .map((question) => question.answer.name);
+
+      /*
+        每日挑战每天只记一次：今天已有记录时，本局视为练习局，
+        不写入 localStorage，避免反复重玩刷高每日成绩。
+      */
+      const practice =
+        mode === 'daily' && getTodayDailyRecord(readGuessSongStats()) !== null;
+
+      if (practice) {
+        setIsPracticeRun(true);
+        setPhase('result');
+      } else {
+        const result = saveGuessSongResult({
+          mode,
+          correct,
+          score,
+          total,
+          answerNames: answeredQuestions.map(
+            (question) => question.answer.name
+          ),
+          correctNames,
+        });
+        setStats(result.stats);
+        setIsNewBest(result.isNewBest);
+        setIsPracticeRun(false);
+        setPhase('result');
+      }
 
       notifyTianyi(GuessSongMessages.FINISH, {
         correct: String(correct),
@@ -674,11 +852,16 @@ export default function GuessSongGame() {
     indexRef.current = nextIndex;
     setSelected(null);
     selectedRef.current = null;
+    setLastGain(0);
+    setTimerStarted(false);
   }, [
     index,
     questions,
     answers,
+    earnedScore,
     mode,
+    selected,
+    currentQuestion,
     stop,
     clearError,
     notifyTianyi,
@@ -694,8 +877,144 @@ export default function GuessSongGame() {
     preparingRef.current = false;
     setIsPreparing(false);
     setNotice(null);
+    // 重新读一次存储：本局中途答对的歌可能已写进图鉴
+    setStats(readGuessSongStats());
     setPhase('menu');
   }, []);
+
+  /** 退出本局：先把片段停掉再弹确认，避免确认框盖着音乐继续响 */
+  const requestExit = useCallback(() => {
+    stop();
+    setShowExitConfirm(true);
+  }, [stop]);
+
+  /** 确认退出：本局进度不保存，直接回菜单 */
+  const confirmExit = useCallback(() => {
+    setShowExitConfirm(false);
+    stop();
+    clearError();
+    setAnswers([]);
+    setSelected(null);
+    selectedRef.current = null;
+    setEarnedScore(0);
+    setLastGain(0);
+    setTimerStarted(false);
+    setNotice(null);
+    handleChangeMode();
+  }, [stop, clearError, handleChangeMode]);
+
+  /** 本局答错的歌，按题目顺序给结算页的错题回顾 */
+  const wrongSongs = useMemo(
+    () =>
+      questions
+        .filter((_, questionIndex) => answers[questionIndex] === false)
+        .map((question) => question.answer),
+    [questions, answers]
+  );
+
+  /** 错题「去听」：交给站内播放器播整首，先停掉猜歌片段避免叠音 */
+  const handlePlayWrongSong = useCallback(
+    (song: GuessSong) => {
+      stop();
+      if (playSongInGlobalPlayer(song) === 'played') {
+        setPlayedWrongName(song.name);
+        setNotice(null);
+      } else {
+        setNotice('这首歌暂时不在播放器曲库里，稍后再试～');
+      }
+    },
+    [stop]
+  );
+
+  // 「已开始」反馈两秒后自动消失，避免按钮一直停在完成态
+  useEffect(() => {
+    if (!playedWrongName) return;
+    const timer = window.setTimeout(() => setPlayedWrongName(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [playedWrongName]);
+
+  /**
+   * 退出确认弹窗的键盘与焦点管理
+   *
+   * 与全站外链提醒弹窗保持同一套交互：
+   * 打开时把焦点送进弹窗、Tab 在弹窗内循环、Esc 关闭，
+   * 关闭后焦点归还触发按钮，键盘用户不会"丢位置"。
+   */
+  useEffect(() => {
+    if (!showExitConfirm) return;
+
+    const dialog = exitDialogRef.current;
+    if (!dialog) return;
+
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>('button:not([disabled])')
+    );
+    focusables[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowExitConfirm(false);
+        exitButtonRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab' || focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showExitConfirm]);
+
+  /** 取消退出：关闭弹窗并把焦点交还顶部退出按钮 */
+  const handleCancelExit = useCallback(() => {
+    setShowExitConfirm(false);
+    exitButtonRef.current?.focus();
+  }, []);
+
+  // 题面出现时预取当前题与下一题的音频，点播放时少等首包
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    if (currentQuestion?.prompt.type === 'audio') {
+      preload(currentQuestion.answer);
+    }
+    const nextQuestion = questions[index + 1];
+    if (nextQuestion?.prompt.type === 'audio') {
+      preload(nextQuestion.answer);
+    }
+  }, [phase, currentQuestion, questions, index, preload]);
+
+  // 键盘操作：空格播放 / 数字选项 / 回车下一题 / Esc 退出
+  // 确认弹层打开时先停用答题快捷键，避免 Esc 和弹层互相抢事件
+  useGuessShortcuts({
+    enabled: phase === 'playing' && !showExitConfirm,
+    optionCount: currentQuestion?.options.length ?? 0,
+    hasSelected: selected !== null,
+    canPlay: Boolean(
+      currentQuestion &&
+        currentQuestion.prompt.type === 'audio' &&
+        snippetStatus !== 'loading' &&
+        !isRefreshing
+    ),
+    onPlay: () => {
+      void handlePlay();
+    },
+    onSelect: (optionIndex) => {
+      const option = currentQuestion?.options[optionIndex];
+      if (option) handleSelect(option);
+    },
+    onNext: handleNext,
+    onExit: requestExit,
+  });
 
   const answeredCorrectCount = useMemo(
     () => answers.filter(Boolean).length,
@@ -703,10 +1022,20 @@ export default function GuessSongGame() {
   );
 
   const totalQuestions = questions.length;
+  // 无尽模式没有固定题数，称号按连对数评定；其余模式按答对比例
   const rank = useMemo(
-    () => getRankTitle(answeredCorrectCount, totalQuestions),
-    [answeredCorrectCount, totalQuestions]
+    () =>
+      mode === 'endless'
+        ? getEndlessRankTitle(answeredCorrectCount)
+        : getRankTitle(answeredCorrectCount, totalQuestions),
+    [mode, answeredCorrectCount, totalQuestions]
   );
+
+  // 今日每日挑战记录；用于菜单提示与「练习局」判定
+  const dailyRecord = useMemo(() => getTodayDailyRecord(stats), [stats]);
+
+  // 当前实际使用的曲库：图鉴分母跟随它，曲库更新后自动变化
+  const activeBank = onlineReady ? onlineBank : localBank;
 
   const startLabel = onlineReady
     ? '开始游戏'
@@ -733,8 +1062,9 @@ export default function GuessSongGame() {
       : 'bg-rose-400';
 
   return (
+    <>
     <div
-      className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[1.75rem] shadow-[0_24px_70px_-30px_rgba(15,40,90,0.45)] transition-[height] duration-300 ease-out dark:shadow-[0_28px_70px_-24px_rgba(0,0,0,0.65)]"
+      className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-2xl shadow-[0_24px_70px_-30px_rgba(15,40,90,0.45)] transition-[height] duration-300 ease-out dark:shadow-[0_28px_70px_-24px_rgba(0,0,0,0.65)]"
       style={{ height: cardHeight != null ? `${cardHeight}px` : undefined }}
     >
       <div ref={cardContentRef}>
@@ -761,7 +1091,7 @@ export default function GuessSongGame() {
                   选一种玩法，猜歌名
                 </h2>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-                  听副歌、听前奏、看歌词，或者来一局随机综合挑战。
+                  听副歌、听前奏、看歌词，或者来一局随机综合挑战；想要紧张感就试试限时。
                 </p>
 
                 <div className="mt-4 w-full">
@@ -775,8 +1105,12 @@ export default function GuessSongGame() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    {GUESS_MODES.map((item) => {
+                    {GUESS_MODES.map((item, itemIndex) => {
                       const active = item.id === mode;
+                      // 模式数是奇数时，最后一张卡片横跨两列，避免出现半行空位
+                      const isLastOdd =
+                        GUESS_MODES.length % 2 === 1 &&
+                        itemIndex === GUESS_MODES.length - 1;
 
                       return (
                         <button
@@ -786,11 +1120,12 @@ export default function GuessSongGame() {
                           disabled={isPreparing}
                           aria-pressed={active}
                           className={cn(
-                            'relative flex items-start gap-2 rounded-xl border p-2.5 text-left transition',
+                            'relative flex items-start gap-2 rounded-xl border p-2.5 text-left transition duration-200',
                             FOCUS_RING_CLASS,
+                            isLastOdd && 'col-span-2',
                             active
                               ? 'border-primary/60 bg-primary/10 shadow-[0_8px_24px_-18px_rgba(51,170,221,0.8)]'
-                              : 'border-border/60 bg-card/55 hover:border-primary/30 hover:bg-primary/5'
+                              : 'border-border/60 bg-card/55 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/5 hover:shadow-card-hover'
                           )}
                         >
                           <span
@@ -806,8 +1141,22 @@ export default function GuessSongGame() {
                             <span className="block text-xs font-semibold text-foreground">
                               {item.label}
                             </span>
-                            <span className="mt-0.5 line-clamp-2 block text-[10px] leading-snug text-muted-foreground">
-                              {item.description}
+                            {/*
+                              描述固定占两行高度：
+                              每日挑战会把这行换成「今日已完成 x/10」，
+                              若只有一行文字，卡片会比其他模式矮一截
+                            */}
+                            <span className="mt-0.5 line-clamp-2 block min-h-[28px] text-[10px] leading-snug text-muted-foreground">
+                              {/*
+                                每日挑战把「今日是否完成」写进卡片描述：
+                                描述区固定两行，切换模式时卡片高度不会变，
+                                也省掉按钮下方额外一行提示
+                              */}
+                              {item.id === 'daily'
+                                ? dailyRecord
+                                  ? `今日已完成 ${dailyRecord.correct}/${dailyRecord.total}，重玩仅为练习`
+                                  : '今天还没挑战，零点刷新题目'
+                                : item.description}
                             </span>
                           </span>
                           {active && (
@@ -822,7 +1171,7 @@ export default function GuessSongGame() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:justify-start">
+                <div className="mt-3 flex min-h-[20px] flex-wrap justify-center gap-1.5 sm:justify-start">
                   {modeConfig.rules.map((rule) => (
                     <span
                       key={rule}
@@ -836,7 +1185,12 @@ export default function GuessSongGame() {
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs sm:justify-start">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-medium text-primary">
                     <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                    本模式最佳 {modeStats.bestCorrect}/{QUESTIONS_PER_GAME}
+                    {/* 三种模式的「最佳」含义不同：限时看分数、无尽看连对、其余看答对数 */}
+                    {mode === 'timed'
+                      ? `本模式最高 ${modeStats.bestScore} 分`
+                      : mode === 'endless'
+                        ? `最长连对 ${modeStats.bestCorrect} 首`
+                        : `本模式最佳 ${modeStats.bestCorrect}/${QUESTIONS_PER_GAME}`}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-3 py-1 text-muted-foreground">
                     <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -858,7 +1212,7 @@ export default function GuessSongGame() {
                   {isPreparing ? '正在准备歌词…' : startLabel}
                 </button>
 
-                <span className="mt-3 inline-flex max-w-full items-center justify-center gap-1.5 rounded-2xl border border-border/60 bg-card/55 px-3 py-1 text-[11px] text-muted-foreground">
+                <span className="mt-3 inline-flex max-w-full items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-card/55 px-3 py-1 text-[11px] text-muted-foreground">
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${bankTone}`} />
                   {bankMessage}
                 </span>
@@ -893,15 +1247,105 @@ export default function GuessSongGame() {
             className={`${CARD_CLASS} p-4 sm:p-6`}
           >
             <CardGlow />
-            <div className="relative flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 px-3 py-2">
-              <ProgressDots
-                total={questions.length}
-                current={index}
-                answers={answers}
-              />
-              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary tabular-nums">
-                得分 {answeredCorrectCount * 100}
-              </span>
+            <div className="relative rounded-xl border border-border/60 bg-card/50 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* 无尽模式没有固定题数，用「连对数 + 当前题号」代替进度点 */}
+                {mode === 'endless' ? (
+                  <span className="min-w-[132px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary tabular-nums">
+                    连对 {answeredCorrectCount} · 第 {index + 1} 题
+                  </span>
+                ) : (
+                  <ProgressDots
+                    total={questions.length}
+                    current={index}
+                    answers={answers}
+                  />
+                )}
+
+                <div className="flex items-center gap-2">
+                  {/*
+                    限时模式的倒计时徽章
+                    三种状态（待播放 / 计时中 / 已揭晓）都保留同样宽度的占位，
+                    避免文案切换或元素消失让顶部条换行、卡片高度跟着跳
+                  */}
+                  {mode === 'timed' &&
+                    (selected !== null ? (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex w-[76px] items-center justify-center gap-1 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground opacity-60"
+                      >
+                        <Timer className="h-3.5 w-3.5" />
+                        —
+                      </span>
+                    ) : timerStarted ? (
+                      <span
+                        className={cn(
+                          'inline-flex w-[76px] items-center justify-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums',
+                          countdown.remainingRatio <= 0.34
+                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
+                            : 'bg-primary/10 text-primary'
+                        )}
+                      >
+                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                        {Math.ceil(countdown.remainingMs / 1000)}s
+                      </span>
+                    ) : (
+                      <span className="inline-flex w-[76px] items-center justify-center gap-1 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                        待播放
+                      </span>
+                    ))}
+
+                  {/* 得分会从 0 涨到四位数，给个最小宽度避免每次加分把徽章撑宽 */}
+                  <span className="min-w-[96px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary tabular-nums">
+                    得分 {earnedScore}
+                  </span>
+
+                  <button
+                    ref={exitButtonRef}
+                    type="button"
+                    onClick={requestExit}
+                    aria-label="退出本局"
+                    title="退出本局（Esc）"
+                    className={cn(
+                      'inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground',
+                      FOCUS_RING_CLASS
+                    )}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/*
+                限时模式的剩余时间进度条
+                无论是否开始计时、是否已揭晓都保留这条轨道占位，
+                只用透明度控制显隐——否则「开始计时」和「揭晓答案」两个时刻
+                都会让顶部条高度变化，整个卡片跟着跳一下
+              */}
+              {mode === 'timed' && (
+                <div
+                  className={cn(
+                    'mt-2 h-1 overflow-hidden rounded-full bg-muted transition-opacity duration-200',
+                    selected === null && timerStarted
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  )}
+                  aria-hidden="true"
+                >
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-[width] duration-100',
+                      countdown.remainingRatio <= 0.34
+                        ? 'bg-rose-400'
+                        : 'bg-primary'
+                    )}
+                    style={{
+                      width: `${Math.max(0, countdown.remainingRatio * 100)}%`,
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             <motion.div
@@ -912,10 +1356,12 @@ export default function GuessSongGame() {
               className="mt-4 grid gap-5 sm:grid-cols-[176px_1fr] sm:items-stretch sm:gap-6"
             >
               {/* 左：题面（音频/歌词/封面）与播放控制 */}
-              <div className="flex min-h-[300px] flex-col items-center rounded-2xl border border-border/50 bg-gradient-to-b from-primary/[0.06] to-transparent p-2 text-center sm:min-h-[360px] sm:p-3">
+              <div className="flex min-h-[300px] flex-col items-center rounded-xl border border-border/50 bg-gradient-to-b from-primary/[0.06] to-transparent p-2 text-center sm:min-h-[360px] sm:p-3">
                 <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
-                  {modeConfig.icon} {modeConfig.label} · 第 {index + 1} /{' '}
-                  {questions.length} 题
+                  {modeConfig.icon} {modeConfig.label} ·{' '}
+                  {mode === 'endless'
+                    ? `第 ${index + 1} 题`
+                    : `第 ${index + 1} / ${questions.length} 题`}
                 </div>
 
                 <div className="flex w-full flex-1 flex-col items-center justify-center py-1">
@@ -962,7 +1408,7 @@ export default function GuessSongGame() {
                           aria-hidden="true"
                         >
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-[#33aadd] transition-[width] duration-150"
+                            className="h-full rounded-full bg-gradient-to-r from-primary via-[#4db8ff] to-[#0099cc] transition-[width] duration-150"
                             style={{ width: `${Math.round(progress * 100)}%` }}
                           />
                         </div>
@@ -976,6 +1422,11 @@ export default function GuessSongGame() {
                 <div className="mt-2 flex w-full flex-col items-center gap-2">
                   <p className="text-[11px] leading-relaxed text-muted-foreground">
                     {getPromptHint(currentQuestion.prompt)}
+                  </p>
+
+                  {/* 桌面端键位提示：手机上没有物理键盘，直接隐藏 */}
+                  <p className="hidden text-[10px] text-muted-foreground/80 sm:block">
+                    空格播放 · 数字 1-4 选择 · 回车下一题 · Esc 退出
                   </p>
 
                   <button
@@ -1020,7 +1471,7 @@ export default function GuessSongGame() {
                         title={option}
                         onClick={() => handleSelect(option)}
                         className={cn(
-                          'flex h-14 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left text-sm font-medium transition duration-200',
+                          'flex h-14 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-medium transition duration-200',
                           FOCUS_RING_CLASS,
                           !revealed &&
                             'border-border/70 bg-card/60 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/5 hover:shadow-[0_10px_24px_-16px_rgba(51,170,221,0.8)]',
@@ -1072,13 +1523,17 @@ export default function GuessSongGame() {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="flex items-center gap-2.5 rounded-2xl border border-dashed border-border/60 bg-card/30 p-3 text-xs text-muted-foreground"
+                        className="flex items-center gap-2.5 rounded-xl border border-dashed border-border/60 bg-card/30 p-3 text-xs text-muted-foreground"
                       >
                         <Sparkles
                           className="h-4 w-4 shrink-0 text-primary/60"
                           aria-hidden="true"
                         />
-                        选一个答案，揭晓歌名和封面
+                        {mode === 'timed'
+                          ? timerStarted
+                            ? '在倒计时结束前选一个答案，答得越快加分越多'
+                            : `${TIMED_MODE_SECONDS} 秒倒计时会从播放开始，先听一段吧`
+                          : '选一个答案，揭晓歌名和封面'}
                       </motion.div>
                     ) : (
                       <motion.div
@@ -1088,7 +1543,7 @@ export default function GuessSongGame() {
                         exit={{ opacity: 0, y: -8 }}
                         transition={{ duration: 0.25, ease: MOTION_EASE }}
                         className={cn(
-                          'flex items-center gap-2.5 rounded-2xl border border-l-4 bg-card/60 p-2.5',
+                          'flex items-center gap-2.5 rounded-xl border border-l-4 bg-card/60 p-2.5',
                           selected === currentQuestion.answer.name
                             ? 'border-l-emerald-400'
                             : 'border-l-rose-400'
@@ -1136,12 +1591,17 @@ export default function GuessSongGame() {
                           {selected === currentQuestion.answer.name ? (
                             <>
                               <Check className="h-4 w-4" aria-hidden="true" />
-                              答对 +100
+                              答对 +{lastGain}
                             </>
                           ) : selected === SKIPPED ? (
                             <>
                               <X className="h-4 w-4" aria-hidden="true" />
                               已跳过
+                            </>
+                          ) : selected === TIMEOUT ? (
+                            <>
+                              <X className="h-4 w-4" aria-hidden="true" />
+                              超时
                             </>
                           ) : (
                             <>
@@ -1162,7 +1622,17 @@ export default function GuessSongGame() {
                     disabled={selected === null}
                     className={`${PRIMARY_BUTTON_CLASS} w-full px-7`}
                   >
-                    {index + 1 >= questions.length ? '查看结果' : '下一题'}
+                    {/*
+                      无尽模式答错（含跳过）后本局结束，按钮改成「查看结果」；
+                      其余模式看是否到了最后一题。
+                    */}
+                    {mode === 'endless'
+                      ? selected !== currentQuestion.answer.name
+                        ? '查看结果'
+                        : '下一题'
+                      : index + 1 >= questions.length
+                        ? '查看结果'
+                        : '下一题'}
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
@@ -1190,12 +1660,14 @@ export default function GuessSongGame() {
               <div className="flex h-full w-full flex-col items-center justify-center rounded-full border-[3px] border-primary/30 bg-[radial-gradient(circle_at_50%_0%,rgba(102,204,255,0.22),transparent_70%)] shadow-[0_0_40px_-12px_rgba(102,204,255,0.7)]">
                 <span className="text-3xl font-bold leading-none text-foreground tabular-nums">
                   {answeredCorrectCount}
-                  <span className="text-base font-medium text-muted-foreground">
-                    /{totalQuestions}
-                  </span>
+                  {mode !== 'endless' && (
+                    <span className="text-base font-medium text-muted-foreground">
+                      /{totalQuestions}
+                    </span>
+                  )}
                 </span>
                 <span className="mt-1 text-[11px] text-muted-foreground">
-                  答对
+                  {mode === 'endless' ? '连对' : '答对'}
                 </span>
               </div>
             </div>
@@ -1213,6 +1685,13 @@ export default function GuessSongGame() {
               {modeConfig.label}
             </div>
 
+            {/* 每日挑战重玩：当天记录已存在时的练习局提示 */}
+            {isPracticeRun && (
+              <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
+                今日已挑战过，本局为练习，不计入记录
+              </p>
+            )}
+
             {isNewBest && (
               <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-300">
                 <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1220,22 +1699,47 @@ export default function GuessSongGame() {
               </div>
             )}
 
-            <div className="mt-5 flex justify-center">
-              <ProgressDots
-                total={totalQuestions}
-                current={-1}
-                answers={answers}
-              />
-            </div>
+            {/* 无尽模式题数不固定，不画固定数量的进度点 */}
+            {mode !== 'endless' && (
+              <div className="mt-5 flex justify-center">
+                <ProgressDots
+                  total={totalQuestions}
+                  current={-1}
+                  answers={answers}
+                />
+              </div>
+            )}
 
             <div className="mt-6 grid grid-cols-3 gap-2">
-              <StatBox label="得分" value={answeredCorrectCount * 100} />
+              <StatBox label="得分" value={earnedScore} />
               <StatBox
                 label="本模式最佳"
-                value={`${modeStats.bestCorrect}/${QUESTIONS_PER_GAME}`}
+                value={
+                  mode === 'timed'
+                    ? `${modeStats.bestScore} 分`
+                    : mode === 'endless'
+                      ? `${modeStats.bestCorrect} 首`
+                      : `${modeStats.bestCorrect}/${QUESTIONS_PER_GAME}`
+                }
               />
               <StatBox label="已玩" value={`${modeStats.games} 局`} />
             </div>
+
+            {/* 错题回顾：点「去听」把整首交给站内播放器 */}
+            <WrongAnswerList
+              songs={wrongSongs}
+              playedName={playedWrongName}
+              onPlay={handlePlayWrongSong}
+            />
+
+            {notice && (
+              <p
+                className="mt-3 text-xs text-amber-600 dark:text-amber-400"
+                role="status"
+              >
+                {notice}
+              </p>
+            )}
 
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <button
@@ -1271,6 +1775,71 @@ export default function GuessSongGame() {
         )}
         </AnimatePresence>
       </div>
+
+      {/* 退出确认：答题中途想换模式时，不必再连跳十题 */}
+      <AnimatePresence>
+        {showExitConfirm && (
+          <motion.div
+            key="exit-confirm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            onClick={handleCancelExit}
+          >
+            <motion.div
+              ref={exitDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="guess-exit-title"
+              initial={{ scale: 0.94, y: 8 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.96, y: 4 }}
+              transition={{ duration: 0.18, ease: MOTION_EASE }}
+              onClick={(event) => event.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-border bg-card/95 p-5 text-left shadow-2xl backdrop-blur-md"
+            >
+              <h3
+                id="guess-exit-title"
+                className="font-heading text-lg font-bold text-foreground"
+              >
+                退出本局？
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                本局进度和得分不会保存，也不会记入最佳记录。
+              </p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={handleCancelExit}
+                  className={SECONDARY_BUTTON_CLASS}
+                >
+                  继续答题
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmExit}
+                  className={PRIMARY_BUTTON_CLASS}
+                >
+                  退出本局
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
+
+    {/* 曲库图鉴独立卡片：常驻在游戏面板下方，切换阶段时页面高度不会变化 */}
+    <div className="mx-auto mt-4 w-full max-w-3xl">
+      <CollectionPanel
+        bank={activeBank}
+        collected={stats.collected}
+        // 答题与结算时收起，避免次要信息分散注意力；回菜单恢复玩家原来的展开状态
+        forceCollapsed={phase !== 'menu'}
+      />
+    </div>
+    </>
   );
 }
