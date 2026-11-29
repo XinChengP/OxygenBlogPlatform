@@ -4035,6 +4035,23 @@
         }
       ]
     },
+    "/Momentsabout/Screenshot_20261126_012647_com_larus_nova_MainAc_1795803029722.jpg": {
+      "hash": "b63564cd",
+      "width": 1264,
+      "height": 10093,
+      "variants": [
+        {
+          "width": 640,
+          "height": 5110,
+          "path": "/_responsive/Momentsabout/Screenshot_20261126_012647_com_larus_nova_MainAc_1795803029722-640-b63564cd.webp"
+        },
+        {
+          "width": 1264,
+          "height": 10093,
+          "path": "/_responsive/Momentsabout/Screenshot_20261126_012647_com_larus_nova_MainAc_1795803029722-1264-b63564cd.webp"
+        }
+      ]
+    },
     "/Momentsabout/haoye.gif": {
       "hash": "86754a14",
       "width": 480,
