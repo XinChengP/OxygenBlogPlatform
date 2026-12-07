@@ -184,7 +184,7 @@ function HobbyTag({ hobby, index }: { hobby: HobbyConfig; index: number }) {
         transition: { duration: 0.5 },
       }}
       whileTap={{ scale: 0.9 }}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full border border-primary/20 bg-primary/10 text-primary cursor-default shadow-sm hover:shadow-md hover:shadow-primary/20 hover:border-primary/40 hover:bg-primary/20 transition-all duration-300"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full border border-primary/20 bg-primary/10 text-primary-strong cursor-default shadow-sm hover:shadow-md hover:shadow-primary/20 hover:border-primary/40 hover:bg-primary/20 transition-all duration-300"
     >
       {IconComponent && (
         <motion.span
@@ -325,7 +325,7 @@ function DeviceFlipCard({ device, index }: { device: DeviceConfig; index: number
       >
         {/* 正面 */}
         <div
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-sm transition-all duration-300"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-primary/20 bg-primary/10 text-primary-strong shadow-sm transition-all duration-300"
           style={{
             backfaceVisibility: 'hidden',
             boxShadow: isHovered ? '0 0 20px rgba(102,204,255,0.15)' : undefined,
@@ -879,15 +879,26 @@ function AboutSection({
  */
 function StarField({ count = 12, className = '' }: { count?: number; className?: string }) {
   const stars = React.useMemo(() => {
+    /*
+      用索引派生的确定性伪随机代替 Math.random()：
+      静态导出时服务端与客户端必须算出同一组坐标，否则水合会报
+      「server rendered HTML didn't match」并丢弃整段星空。
+      同一个 index 每次渲染结果一致，视觉上仍然是随机分布。
+    */
+    const seededUnit = (seed: number) => {
+      const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+      return value - Math.floor(value);
+    };
+
     return Array.from({ length: count }, (_, index) => ({
       id: index,
-      left: `${Math.random() * 100}%`,
-      top: `${Math.random() * 100}%`,
-      size: Math.random() * 2.5 + 1,
-      delay: Math.random() * 5,
-      duration: Math.random() * 10 + 10,
-      opacity: Math.random() * 0.5 + 0.2,
-      driftX: (Math.random() - 0.5) * 40,
+      left: `${seededUnit(index * 7 + 1) * 100}%`,
+      top: `${seededUnit(index * 7 + 2) * 100}%`,
+      size: seededUnit(index * 7 + 3) * 2.5 + 1,
+      delay: seededUnit(index * 7 + 4) * 5,
+      duration: seededUnit(index * 7 + 5) * 10 + 10,
+      opacity: seededUnit(index * 7 + 6) * 0.5 + 0.2,
+      driftX: (seededUnit(index * 7 + 7) - 0.5) * 40,
     }));
   }, [count]);
 
@@ -1151,7 +1162,6 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
  */
 export default function AboutPage() {
   const { containerStyle, isBackgroundEnabled } = useBackgroundStyle('about');
-  const [mounted, setMounted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
   const [currentSlogan, setCurrentSlogan] = useState(slogan);
@@ -1161,11 +1171,6 @@ export default function AboutPage() {
   const [activeFrequentGame, setActiveFrequentGame] = useState(0);
   // 偶尔玩/通关游戏手风琴当前展开的游戏索引，默认妄想症（索引5）
   const [activeOccasionalGame, setActiveOccasionalGame] = useState(5);
-
-  // 确保组件已挂载，避免主题/动画相关的水合不匹配
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   /**
    * 显示 Toast 提示
@@ -1219,21 +1224,11 @@ export default function AboutPage() {
     [isBackgroundEnabled]
   );
 
-  // 如果还没有挂载，显示骨架屏避免闪烁
-  if (!mounted) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-muted via-background to-muted dark:from-background dark:via-card dark:to-background py-8 pt-[80px]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="animate-pulse">
-            <div className="h-12 bg-muted rounded mb-4"></div>
-            <div className="h-4 bg-muted rounded mb-2"></div>
-            <div className="h-4 bg-muted rounded"></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  /*
+    正文直接服务端渲染：此前用 mounted 门控整页，导致静态 HTML 只有骨架，
+    搜索引擎抓不到任何关于页内容。装饰性星空已改为确定性伪随机，
+    首帧服务端与客户端输出一致，不需要再等挂载。
+  */
   return (
     <div className={containerStyle.className} style={containerStyle.style}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">

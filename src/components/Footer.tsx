@@ -244,9 +244,11 @@ function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:justify-between">
           {/* 第一栏：站点信息 */}
           <div className="text-center md:text-left">
-            <h3 className="text-lg text-white drop-shadow-sm mb-2">
+            {/* 版权行不是文档章节，用 p 而不是 h3：
+                页脚没有 h2，h3 会被读屏/审计工具判为「h1 之后跳级」 */}
+            <p className="text-lg text-white drop-shadow-sm mb-2">
               &copy; {copyrightYear} {name}
-            </h3>
+            </p>
             {aWord && (
               <p className="text-sm text-white/70 italic mb-3">{aWord}</p>
             )}

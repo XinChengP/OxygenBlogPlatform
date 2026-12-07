@@ -34,25 +34,27 @@ const SongRow = ({ song, index }: { song: FavoriteSongItem; index: number }) => 
     2: 'bg-gradient-to-br from-gray-300 to-gray-500 text-white shadow-md',
     3: 'bg-gradient-to-br from-orange-300 to-amber-600 text-white shadow-md',
   };
-  const rankClass = rankStyles[song.rank] || 'bg-primary/15 text-primary';
+  const rankClass = rankStyles[song.rank] || 'bg-primary/15 text-primary-strong';
 
-  return (
-    <motion.a
-      href={song.url || undefined}
-      target={song.url ? '_blank' : undefined}
-      rel={song.url ? 'noopener noreferrer' : undefined}
-      // 没有 url 就不可点击
-      onClick={(e) => !song.url && e.preventDefault()}
-      custom={index}
-      initial={{ opacity: 0, x: -16 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 0.4, delay: 0.15 * index + 0.4 }}
-      whileHover={{ x: 4 }}
-      className={`group flex items-center gap-4 py-2.5 px-3 rounded-xl transition-colors ${
-        song.url ? 'cursor-pointer hover:bg-primary/8' : 'cursor-default'
-      }`}
-    >
+  /*
+    有链接才渲染 <a>：没有 url 的歌曲如果仍然输出无 href 的 <a>，
+    会被 Lighthouse 判为 crawlable-anchors 失败，读屏也会把它当链接念。
+    无链接时退回普通容器，只保留展示语义。
+  */
+  const rowClassName = `group flex items-center gap-4 py-2.5 px-3 rounded-xl transition-colors ${
+    song.url ? 'cursor-pointer hover:bg-primary/8' : 'cursor-default'
+  }`;
+  const motionProps = {
+    custom: index,
+    initial: { opacity: 0, x: -16 },
+    whileInView: { opacity: 1, x: 0 },
+    viewport: { once: true, margin: '-60px' },
+    transition: { duration: 0.4, delay: 0.15 * index + 0.4 },
+    whileHover: { x: 4 },
+  } as const;
+
+  const rowContent = (
+    <>
       {/* 排名序号 */}
       <div
         className={`flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center font-bold text-lg ${rankClass}`}
@@ -79,6 +81,26 @@ const SongRow = ({ song, index }: { song: FavoriteSongItem; index: number }) => 
       {song.url && (
         <ExternalLink className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
       )}
+    </>
+  );
+
+  if (!song.url) {
+    return (
+      <motion.div className={rowClassName} {...motionProps}>
+        {rowContent}
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.a
+      href={song.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={rowClassName}
+      {...motionProps}
+    >
+      {rowContent}
     </motion.a>
   );
 };

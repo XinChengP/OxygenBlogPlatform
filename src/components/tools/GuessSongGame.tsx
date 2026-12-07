@@ -145,7 +145,7 @@ const PRIMARY_BUTTON_CLASS =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8fdcff] via-[#66ccff] to-[#3fb0ea] px-6 py-2.5 text-sm font-semibold text-[#0b2b3c] shadow-[0_10px_24px_-12px_rgba(51,170,221,0.9)] transition hover:brightness-105 hover:shadow-[0_14px_30px_-12px_rgba(51,170,221,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:bg-none disabled:bg-muted/70 disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none';
 
 const SECONDARY_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-border/70 bg-card/60 px-6 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-white/15 dark:bg-white/5';
+  'inline-flex items-center justify-center gap-2 rounded-xl border border-border/70 bg-card/60 px-6 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-white/15 dark:bg-white/5';
 
 const FOCUS_RING_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -1155,7 +1155,7 @@ export default function GuessSongGame() {
               </div>
 
               <div className="flex w-full flex-1 flex-col items-center sm:items-start">
-                <span className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary sm:inline-flex">
+                <span className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary-strong sm:inline-flex">
                   <Music2 className="h-3 w-3" aria-hidden="true" />
                   Tianyi Music Quiz
                 </span>
@@ -1256,7 +1256,7 @@ export default function GuessSongGame() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs sm:justify-start">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-medium text-primary">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-medium text-primary-strong">
                     <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                     {/* 三种模式的「最佳」含义不同：限时看分数、无尽看连对、其余看答对数 */}
                     {mode === 'timed'
@@ -1294,7 +1294,7 @@ export default function GuessSongGame() {
                   <button
                     type="button"
                     onClick={() => void loadBanks()}
-                    className={`mt-2 text-xs text-primary underline-offset-2 hover:underline ${FOCUS_RING_CLASS}`}
+                    className={`mt-2 text-xs text-primary-strong underline-offset-2 hover:underline ${FOCUS_RING_CLASS}`}
                   >
                     重新加载曲库
                   </button>
@@ -1324,7 +1324,7 @@ export default function GuessSongGame() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {/* 无尽模式没有固定题数，用「连对数 + 当前题号」代替进度点 */}
                 {mode === 'endless' ? (
-                  <span className="min-w-[132px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary tabular-nums">
+                  <span className="min-w-[132px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary-strong tabular-nums">
                     连对 {answeredCorrectCount} · 第 {index + 1} 题
                   </span>
                 ) : (
@@ -1356,7 +1356,7 @@ export default function GuessSongGame() {
                           'inline-flex w-[76px] items-center justify-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums',
                           countdown.remainingRatio <= 0.34
                             ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
-                            : 'bg-primary/10 text-primary'
+                            : 'bg-primary/10 text-primary-strong'
                         )}
                       >
                         <Timer className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1370,7 +1370,7 @@ export default function GuessSongGame() {
                     ))}
 
                   {/* 得分会从 0 涨到四位数，给个最小宽度避免每次加分把徽章撑宽 */}
-                  <span className="min-w-[96px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary tabular-nums">
+                  <span className="min-w-[96px] rounded-full bg-primary/10 px-3 py-1 text-center text-xs font-semibold text-primary-strong tabular-nums">
                     得分 {earnedScore}
                   </span>
 
@@ -1568,7 +1568,7 @@ export default function GuessSongGame() {
                               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                               : revealed && isPicked
                                 ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                : 'bg-gradient-to-br from-primary/25 to-primary/5 text-primary ring-1 ring-primary/20'
+                                : 'bg-gradient-to-br from-primary/25 to-primary/5 text-primary-strong ring-1 ring-primary/20'
                           )}
                         >
                           {String.fromCharCode(65 + optionIndex)}

@@ -118,7 +118,7 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
                         </div>
                         {/* 置顶标签 */}
                         {moment.pinned && (
-                          <span className="text-xs px-2 py-1 rounded-full bg-primary/15 text-primary font-medium flex items-center gap-1">
+                          <span className="text-xs px-2 py-1 rounded-full bg-primary/15 text-primary-strong font-medium flex items-center gap-1">
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                               <path d="M16 12V4H17V2H7V4H8V12L6 14V16H11.2V22H12.8V16H18V14L16 12Z" />
                             </svg>

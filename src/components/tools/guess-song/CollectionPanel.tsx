@@ -225,7 +225,7 @@ export function CollectionPanel({
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
         )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
           <BookOpen className="h-4 w-4" aria-hidden="true" />
         </span>
 
@@ -386,7 +386,7 @@ export function CollectionPanel({
                             'rounded-md border px-2 py-0.5 text-[10px] transition-colors duration-200',
                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
                             filter === item
-                              ? 'border-primary/40 bg-primary/10 text-primary'
+                              ? 'border-primary/40 bg-primary/10 text-primary-strong'
                               : 'border-border/60 bg-card/50 text-muted-foreground hover:text-foreground'
                           )}
                         >

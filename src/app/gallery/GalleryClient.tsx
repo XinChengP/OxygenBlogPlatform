@@ -488,7 +488,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               type="button"
               onClick={refreshRemoteImages}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary-strong disabled:cursor-wait disabled:opacity-60"
               title="重新拉取图床清单，识别新上传的图片"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -513,7 +513,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               >
                 {cat.icon && <span className="mr-1">{cat.icon}</span>}
                 {cat.name}
-                <span className="ml-1.5 text-xs opacity-60 tabular-nums">{cat.count}</span>
+                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{cat.count}</span>
               </button>
             ))}
           </div>
@@ -530,7 +530,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               >
                 <button
                   onClick={() => handleCategoryChange(state.selectedCategory, null)}
-                  className={`${pillBase} text-xs py-1 ${!state.selectedSubCategory ? 'bg-primary/15 text-primary border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
+                  className={`${pillBase} text-xs py-1 ${!state.selectedSubCategory ? 'bg-primary/15 text-primary-strong-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
                 >
                   全部{state.selectedCategory}
                 </button>
@@ -538,10 +538,10 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
                   <button
                     key={sub.slug || sub.name}
                     onClick={() => handleCategoryChange(state.selectedCategory, sub.name)}
-                    className={`${pillBase} text-xs py-1 ${state.selectedSubCategory === sub.name ? 'bg-primary/15 text-primary border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
+                    className={`${pillBase} text-xs py-1 ${state.selectedSubCategory === sub.name ? 'bg-primary/15 text-primary-strong-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
                   >
                     {sub.name}
-                    <span className="ml-1 opacity-60 tabular-nums">{sub.count}</span>
+                    <span className="ml-1 text-muted-foreground tabular-nums">{sub.count}</span>
                   </button>
                 ))}
               </motion.div>
@@ -552,7 +552,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
           {(state.selectedCategory || state.selectedSubCategory) && (
             <div className="flex items-center gap-2 pt-1 text-xs text-foreground/70">
               <span>当前展区：</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong font-medium">
                 {state.selectedCategory}{state.selectedSubCategory ? ` · ${state.selectedSubCategory}` : ''}
               </span>
               <button
@@ -619,7 +619,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
                       Math.min(count + ROW_BATCH_SIZE, rows.length)
                     )
                   }
-                  className="px-5 py-2.5 rounded-full border border-border bg-card/90 text-sm text-foreground hover:border-primary/40 hover:text-primary transition-colors shadow-card"
+                  className="px-5 py-2.5 rounded-full border border-border bg-card/90 text-sm text-foreground hover:border-primary/40 hover:text-primary-strong transition-colors shadow-card"
                 >
                   加载更多作品
                 </button>

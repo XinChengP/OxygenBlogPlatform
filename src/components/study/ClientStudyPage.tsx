@@ -171,7 +171,7 @@ export default function ClientStudyPage({ logs, stats, maimemoStats }: ClientStu
                 {/* 今日状态：桌面端固定宽度并右留白，移动端独占一行 */}
                 <div className="flex items-center gap-3 md:w-64 md:shrink-0 md:pr-6">
                   {/* 状态图标：已打卡用日历勾，未打卡用火苗提醒 */}
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary-strong flex items-center justify-center shrink-0">
                     {todayLog ? <CalendarCheck className="w-6 h-6" /> : <Flame className="w-6 h-6" />}
                   </div>
                   <div className="min-w-0">

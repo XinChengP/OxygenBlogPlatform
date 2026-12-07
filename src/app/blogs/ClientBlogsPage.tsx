@@ -184,10 +184,10 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                     <button
                       key={category}
                       onClick={() => handleCategoryChange(category)}
-                      className={`w-full text-left px-3 py-2 rounded-md transition-colors flex items-center justify-between ${selectedCategory === category ? 'bg-primary/10 text-primary border border-primary/20' : 'text-muted-foreground hover:bg-primary/5 hover:text-primary'}`}
+                      className={`w-full text-left px-3 py-2 rounded-md transition-colors flex items-center justify-between ${selectedCategory === category ? 'bg-primary/10 text-primary-strong-strong border border-primary/20' : 'text-muted-foreground hover:bg-primary/5 hover:text-primary-strong'}`}
                     >
                       <span>{category === 'all' ? '全部' : category}</span>
-                      <span className="text-xs bg-primary/20 text-primary px-2 py-1 rounded-full">{count}</span>
+                      <span className="text-xs bg-primary/20 text-primary-strong-strong px-2 py-1 rounded-full">{count}</span>
                     </button>
                   );
                 })}
@@ -237,12 +237,12 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                       aria-pressed={isCategoryActive}
                       className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
                         isCategoryActive
-                          ? 'bg-primary/10 text-primary border-primary/30'
-                          : 'bg-card/95 text-muted-foreground border-border hover:text-primary hover:border-primary/30'
+                          ? 'bg-primary/10 text-primary-strong-strong border-primary/30'
+                          : 'bg-card/95 text-muted-foreground border-border hover:text-primary-strong hover:border-primary/30'
                       }`}
                     >
                       {category === 'all' ? '全部' : category}
-                      <span className="ml-1.5 text-xs opacity-70">{count}</span>
+                      <span className="ml-1.5 text-xs text-primary-strong">{count}</span>
                     </button>
                   );
                 })}
@@ -259,7 +259,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
             {/* 文章列表 */}
             <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
                 <AnimatePresence mode="popLayout">
-                {filteredAndSortedPosts.map((post) => (
+                {filteredAndSortedPosts.map((post, index) => (
                   /* 文章卡片：悬停反馈收敛为两层——卡片上浮（Framer Motion）
                      + 封面轻微缩放（CSS，见下方封面容器），其余标题变色、箭头
                      位移全部交给 group-hover 的 CSS 过渡。
@@ -270,7 +270,13 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                     key={post.slug}
                     layout
                     className={`${getGlassStyle("rounded-xl overflow-hidden cursor-pointer group relative")} border border-transparent hover:border-primary/30 hover:shadow-card-hover transition-[box-shadow,border-color] duration-300`}
-                    initial={{ opacity: 0, scale: 0.97, y: MOTION_DISTANCE }}
+                    /*
+                      首帧不要 opacity:0：列表首图通常是移动端 LCP，
+                      隐藏在透明容器里会等水合+入场动画结束才被计为绘制，
+                      实测把 LCP 从约 1s 推到 7s。
+                      保留轻微缩放/上移，画面仍有入场感但不影响 LCP。
+                    */
+                    initial={{ opacity: 1, scale: 0.97, y: MOTION_DISTANCE }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.97, y: -MOTION_DISTANCE }}
                     whileHover={{ y: -3 }}
@@ -291,7 +297,10 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                               sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 400px"
                               alt={post.title}
                               className="w-full h-full object-cover"
-                              loading="lazy"
+                              /* 首张封面通常就是移动端 LCP：不要再 lazy，
+                                 否则浏览器要等布局/观察器才发请求，LCP 会被推迟数秒 */
+                              loading={index === 0 ? 'eager' : 'lazy'}
+                              fetchPriority={index === 0 ? 'high' : 'auto'}
                               decoding="async"
                             />
                           </div>
@@ -378,7 +387,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                           </div>
                           {/* 底部提示：箭头位移同样交给 CSS，悬停时只做 4px 平移，
                               与封面缩放、卡片上浮共同构成克制的一层反馈 */}
-                          <div className="flex items-center gap-2 text-primary text-sm font-medium">
+                          <div className="flex items-center gap-2 text-primary-strong text-sm font-medium">
                             <span>阅读文章</span>
                             <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
                           </div>
@@ -402,7 +411,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                 <button
                   type="button"
                   onClick={() => handleCategoryChange('all')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary-strong-strong text-sm font-medium hover:bg-primary/20 transition-colors"
                 >
                   查看全部文章
                 </button>

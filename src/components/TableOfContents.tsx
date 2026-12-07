@@ -321,7 +321,7 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
                   className={`
                     w-full text-left px-3 py-2 rounded-xl text-sm transition-all duration-200 relative group cursor-pointer
                     ${isActive
-                      ? 'bg-primary/10 text-primary font-medium'
+                      ? 'bg-primary/10 text-primary-strong font-medium'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                     }
                     ${heading.level === 1 ? 'font-medium' : ''}

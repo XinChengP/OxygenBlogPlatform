@@ -4013,6 +4013,28 @@
         }
       ]
     },
+    "/Momentsabout/9f2edcff-cd5a-422e-b129-3efa432333b0_1796469530099.png": {
+      "hash": "27e57fdd",
+      "width": 2559,
+      "height": 900,
+      "variants": [
+        {
+          "width": 640,
+          "height": 225,
+          "path": "/_responsive/Momentsabout/9f2edcff-cd5a-422e-b129-3efa432333b0_1796469530099-640-27e57fdd.webp"
+        },
+        {
+          "width": 1280,
+          "height": 450,
+          "path": "/_responsive/Momentsabout/9f2edcff-cd5a-422e-b129-3efa432333b0_1796469530099-1280-27e57fdd.webp"
+        },
+        {
+          "width": 1920,
+          "height": 675,
+          "path": "/_responsive/Momentsabout/9f2edcff-cd5a-422e-b129-3efa432333b0_1796469530099-1920-27e57fdd.webp"
+        }
+      ]
+    },
     "/Momentsabout/E66FF5537B7C7A2FC8712446BFFB1F6E_1791614597826.jpg": {
       "hash": "b09af995",
       "width": 1920,

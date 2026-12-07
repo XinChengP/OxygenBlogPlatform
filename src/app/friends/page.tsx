@@ -12,7 +12,7 @@
  */
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
@@ -48,7 +48,7 @@ const CONTACT_ITEMS = [
 function SectionLabel({ index, children }: { index: string; children: React.ReactNode }) {
   return (
     <h3 className="mb-3 flex items-baseline gap-2 text-sm font-semibold text-foreground">
-      <span className="font-mono text-[11px] tabular-nums text-primary/80">{index}</span>
+      <span className="font-mono text-[11px] tabular-nums text-primary-strong">{index}</span>
       {children}
     </h3>
   );
@@ -64,10 +64,10 @@ function ExchangeNotes() {
       {/* 区块标题：与名录页眉同一套小字语言 */}
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/60 pb-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-primary">exchange</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-primary-strong">exchange</p>
           <h2 className="mt-1.5 text-lg font-bold text-foreground">交换友链</h2>
         </div>
-        <p className="text-xs text-muted-foreground">信息齐全的话，我看到就会加上</p>
+        <p className="text-xs text-muted-foreground">qwq</p>
       </div>
 
       <div className="grid gap-x-10 gap-y-8 pt-6 md:grid-cols-3">
@@ -96,7 +96,7 @@ function ExchangeNotes() {
                   href={MY_FRIEND_INFO.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary hover:underline"
+                  className="text-primary-strong hover:underline"
                 >
                   {MY_FRIEND_INFO.url}
                 </a>
@@ -113,7 +113,7 @@ function ExchangeNotes() {
                   href={MY_FRIEND_INFO.avatar}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary hover:underline"
+                  className="text-primary-strong hover:underline"
                 >
                   {MY_FRIEND_INFO.avatar}
                 </a>
@@ -128,7 +128,7 @@ function ExchangeNotes() {
           <ol className="space-y-2 text-sm">
             {APPLY_ITEMS.map((item, i) => (
               <li key={item} className="flex items-baseline gap-3">
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground/50">
+                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <span className="text-muted-foreground">{item}</span>
@@ -149,14 +149,14 @@ function ExchangeNotes() {
                   <a
                     href={item.href}
                     {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className="group inline-flex items-baseline gap-1.5 text-foreground transition-colors hover:text-primary"
+                    className="group inline-flex items-baseline gap-1.5 text-foreground transition-colors hover:text-primary-strong"
                   >
                     <span className="truncate border-b border-border transition-colors group-hover:border-primary">
                       {item.value}
                     </span>
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="h-3 w-3 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary"
+                      className="h-3 w-3 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary-strong"
                     />
                   </a>
                 </dd>
@@ -174,30 +174,12 @@ function ExchangeNotes() {
  */
 export default function FriendsPage() {
   const { containerStyle } = useBackgroundStyle('friends');
-  const [mounted, setMounted] = useState(false);
 
-  // 挂载后才渲染正文，避免客户端首帧与静态 HTML 出现差异
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // 骨架：保留页头位置的大标题占位，下方与名录面板同高，切换时不跳动
-  if (!mounted) {
-    return (
-      <div className={containerStyle.className} style={containerStyle.style}>
-        <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-          <div className="animate-pulse space-y-6">
-            {/* 页头占位走居中块，与 PageHeader 的实际排布一致 */}
-            <div className="mx-auto h-10 w-52 rounded bg-muted" />
-            <div className="mx-auto h-5 w-64 rounded bg-muted" />
-            <div className="h-64 rounded-xl bg-muted" />
-            <div className="h-40 rounded-xl bg-muted" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  /*
+    正文直接服务端渲染。此前用 mounted 门控整页，静态 HTML 只剩骨架，
+    搜索引擎抓不到友链名称与申请说明；友链数据本身是构建期常量，
+    不存在服务端/客户端不一致的问题。
+  */
   return (
     <div className={containerStyle.className} style={containerStyle.style}>
       <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
@@ -211,14 +193,19 @@ export default function FriendsPage() {
           showDivider
         />
 
+        {/* 不把整页正文包在 opacity:0 的入场动画里：
+            静态导出的 HTML 虽然包含内容，但水合前看起来是空白。
+            initial={false} 直接从最终态渲染。 */}
         <motion.main
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: 0.1 }}
           className="space-y-12"
         >
           {/* 名片夹：名片本身已是卡片，外层不再套面板，避免「卡片套卡片」 */}
           <section>
+            {/* 名片标题是 h3，补一个 h2 承接 h1 → h3，保持标题层级连续 */}
+            <h2 className="sr-only">友链名录</h2>
             <FriendsLink />
           </section>
 
@@ -237,7 +224,7 @@ export default function FriendsPage() {
               <p className="text-sm italic text-foreground/70 sm:text-base">
                 海内存知己，天涯若比邻
               </p>
-              <p className="mt-1.5 text-[11px] text-muted-foreground/70">
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
                 王勃《送杜少府之任蜀州》
               </p>
             </footer>

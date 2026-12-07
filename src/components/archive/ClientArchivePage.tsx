@@ -1250,7 +1250,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                                         e.stopPropagation();
                                         setTagOverflowPost(post);
                                       }}
-                                      className="h-fit px-1 py-0.5 rounded-full text-[7px] md:text-[9px] bg-primary/10 text-primary hover:bg-primary/25 cursor-pointer transition-colors"
+                                      className="h-fit px-1 py-0.5 rounded-full text-[7px] md:text-[9px] bg-primary/10 text-primary-strong hover:bg-primary/25 cursor-pointer transition-colors"
                                     >
                                       +{hiddenTagCount}
                                     </span>
@@ -1260,7 +1260,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
 
                               {/* 底部行：左侧分类，右侧阅读时长 */}
                               <div className="flex items-center justify-between gap-1">
-                                <span className="text-[7px] md:text-[9px] px-1 md:px-1.5 py-0.5 rounded-full font-medium bg-primary/10 text-primary truncate">
+                                <span className="text-[7px] md:text-[9px] px-1 md:px-1.5 py-0.5 rounded-full font-medium bg-primary/10 text-primary-strong truncate">
                                   {post.category}
                                 </span>
                                 <span className="flex items-center gap-0.5 text-[7px] md:text-[9px] text-muted-foreground shrink-0">
@@ -1444,7 +1444,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                           <div className="flex items-center text-sm text-muted-foreground mt-1 gap-2">
                             <span>{formatTimelineDate(post.date)}</span>
                             <span className="text-border">·</span>
-                            <span className="bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs">
+                            <span className="bg-primary/10 text-primary-strong px-2 py-0.5 rounded-full text-xs">
                               {post.category}
                             </span>
                           </div>

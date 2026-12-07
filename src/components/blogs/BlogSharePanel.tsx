@@ -569,7 +569,7 @@ export default function BlogSharePanel({
           whileTap={{ scale: 0.97 }}
           className={`${BUTTON_BASE} ${
             showQrcode
-              ? 'border-primary/40 bg-primary/10 text-primary'
+              ? 'border-primary/40 bg-primary/10 text-primary-strong'
               : 'border-border/50 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary'
           }`}
           aria-label={showQrcode ? '收起二维码' : '显示二维码'}

@@ -12,39 +12,24 @@ import { trackToolView } from '@/components/Analytics';
 export default function RocoPetSimulatorPage() {
   const { resolvedTheme } = useTheme();
   const { containerStyle } = useBackgroundStyle('tools');
-  const [mounted, setMounted] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
-
-  // 确保组件已挂载
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // 检查是否首次访问，显示使用说明弹窗
   useEffect(() => {
-    if (mounted) {
-      const hasSeenInstructions = localStorage.getItem('roco-simulator-instructions-seen');
-      if (!hasSeenInstructions) {
-        setShowInstructions(true);
-        localStorage.setItem('roco-simulator-instructions-seen', 'true');
-      }
+    const hasSeenInstructions = localStorage.getItem('roco-simulator-instructions-seen');
+    if (!hasSeenInstructions) {
+      setShowInstructions(true);
+      localStorage.setItem('roco-simulator-instructions-seen', 'true');
     }
-  }, [mounted]);
+  }, []);
 
   // 页面浏览统计
   useEffect(() => {
-    if (mounted) {
-      const timer = setTimeout(() => {
-        trackToolView('洛克王国宠物模拟器', '其他');
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [mounted]);
-
-  // 如果组件未挂载，返回 null
-  if (!mounted) {
-    return null;
-  }
+    const timer = setTimeout(() => {
+      trackToolView('洛克王国宠物模拟器', '其他');
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const isDark = resolvedTheme === 'dark';
 

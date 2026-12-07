@@ -117,12 +117,17 @@ export default function RelatedPosts({
             onClick={handleNextBatch}
             whileTap={{ scale: 0.97 }}
             className="group flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/50 text-xs text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary transition-colors"
-            aria-label="换一批相关文章"
+            /*
+              不要用 aria-label 覆盖可见文字：读屏需要同时听到「相关文章」上下文
+              和按钮上的「换一批 + 批次号」。用 sr-only 补上下文，
+              可访问名称由内容本身生成，天然满足 label-content-name-mismatch。
+            */
           >
             <ArrowPathIcon className="h-3.5 w-3.5 transition-transform group-hover:rotate-180 duration-300" />
+            <span className="sr-only">相关文章</span>
             <span>换一批</span>
             {/* 批次进度：让读者知道自己换了多少次、还剩多少批 */}
-            <span className="text-primary/60 font-mono">
+            <span className="text-primary-strong font-mono">
               {batchIndex + 1}/{batchCount}
             </span>
           </motion.button>
@@ -173,7 +178,7 @@ export default function RelatedPosts({
             >
               {/* 元信息行：分类胶囊 + 阅读时长 */}
               <div className="flex items-center gap-2 mb-2.5 text-xs">
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong font-medium">
                   {post.category}
                 </span>
                 <span className="text-muted-foreground flex items-center gap-1">

@@ -33,7 +33,7 @@ export default function RouteErrorFallback({
         <div className="flex items-center justify-center gap-3">
           <button
             onClick={reset}
-            className="px-4 py-2 rounded-xl bg-primary/10 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
+            className="px-4 py-2 rounded-xl bg-primary/10 text-primary-strong text-sm font-medium hover:bg-primary/20 transition-colors"
           >
             重试
           </button>

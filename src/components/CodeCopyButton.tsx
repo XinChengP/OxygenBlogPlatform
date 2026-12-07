@@ -156,7 +156,7 @@ function CodeCopyButton({
           ? 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20' 
           : isError
             ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
-            : 'text-gray-600 dark:text-gray-400 hover:text-primary dark:hover:text-primary hover:bg-white/50 dark:hover:bg-black/20'
+            : 'text-gray-600 dark:text-gray-400 hover:text-primary-strong dark:hover:text-primary hover:bg-white/50 dark:hover:bg-black/20'
         }
         disabled:opacity-50 disabled:cursor-not-allowed
         ${className}

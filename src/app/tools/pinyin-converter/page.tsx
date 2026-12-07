@@ -48,7 +48,6 @@ const escapeHtml = (value: string): string =>
 export default function PinyinConverter() {
   const { resolvedTheme } = useTheme();
   const { containerStyle } = useBackgroundStyle('tools');
-  const [mounted, setMounted] = useState(false);
   const [inputText, setInputText] = useState('');
   const [outputText, setOutputText] = useState('');
   const [detailedResults, setDetailedResults] = useState<DetailedResult[]>([]);
@@ -85,22 +84,15 @@ export default function PinyinConverter() {
   const [showOnlyHeteronyms, setShowOnlyHeteronyms] = useState(false);
   const [hideNonChinese, setHideNonChinese] = useState(false);
 
-  // 确保组件已挂载
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   // 拼音转换器页面浏览统计 - 在组件挂载时上报
   useEffect(() => {
-    if (mounted) {
-      // 延迟上报，确保 SDK 已加载
-      const timer = setTimeout(() => {
-        trackToolView('拼音转换器', '文本工具');
-      }, 1000);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [mounted]);
+    // 延迟上报，确保 SDK 已加载
+    const timer = setTimeout(() => {
+      trackToolView('拼音转换器', '文本工具');
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   // 加载拼音转换器
   useEffect(() => {
@@ -768,11 +760,6 @@ export default function PinyinConverter() {
 
   }, [handleOutputPinyinClick, detailedResults, heteronymSelections]); // 修复依赖数组 - options已经在handleOutputPinyinClick依赖中
 
-  // 挂载前不渲染，避免主题相关样式造成水合不一致
-  if (!mounted) {
-    return null;
-  }
-
   // 获取高亮后的输出文本
   const highlightedOutput = highlightHeteronymInOutput(outputText, detailedResults);
 
@@ -788,34 +775,54 @@ export default function PinyinConverter() {
     </main>
   );
 
+  /*
+    页面标题抽出来，加载中与加载失败状态也一并输出。
+    此前 isLoading 分支只有一个转圈，静态导出的 HTML 里没有 <h1>，
+    搜索摘要无法识别这是「拼音转换器」页面。
+  */
+  const pageHeader = (
+    <PageHeader
+      title="拼音转换器"
+      description="智能中文转拼音工具，支持多音字识别和多种输出格式"
+      size="lg"
+      className="mb-12"
+    />
+  );
+
   if (isLoading) {
     return pageShell(
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-[#66ccff]" />
-          <p className="text-gray-600 dark:text-gray-300">正在加载拼音数据...</p>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        {pageHeader}
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="text-center">
+            <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-[#66ccff]" />
+            <p className="text-gray-600 dark:text-gray-300">正在加载拼音数据...</p>
+          </div>
         </div>
-      </div>,
+      </main>,
     );
   }
 
   if (loadError) {
     return pageShell(
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-xl border border-border/50 bg-card/90 p-8 text-center backdrop-blur-md">
-          <p className="mb-2 text-lg font-semibold text-foreground">拼音数据加载失败</p>
-          <p className="mb-5 text-sm text-muted-foreground">
-            转换脚本可能被网络或浏览器拦截，请检查网络后重试。
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-full bg-[#66ccff] px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          >
-            重新加载
-          </button>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        {pageHeader}
+        <div className="flex min-h-[40vh] items-center justify-center px-4">
+          <div className="w-full max-w-md rounded-xl border border-border/50 bg-card/90 p-8 text-center backdrop-blur-md">
+            <p className="mb-2 text-lg font-semibold text-foreground">拼音数据加载失败</p>
+            <p className="mb-5 text-sm text-muted-foreground">
+              转换脚本可能被网络或浏览器拦截，请检查网络后重试。
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-full bg-[#66ccff] px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              重新加载
+            </button>
+          </div>
         </div>
-      </div>,
+      </main>,
     );
   }
 

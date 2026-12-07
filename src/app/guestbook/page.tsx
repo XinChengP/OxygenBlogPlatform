@@ -4,8 +4,7 @@
  */
 'use client';
 
-import { useState, useEffect, lazy, Suspense } from 'react';
-import { useTheme } from 'next-themes';
+import { lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { MessageSquare } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
@@ -75,20 +74,11 @@ function GuestbookSkeleton() {
 }
 
 export default function Guestbook() {
-  const { theme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  /* 主题颜色说明：不再定义硬编码的十六进制色值变量，
-     全部改用 CSS 主题令牌（--primary 等），保证亮暗模式自动适配 */
-
-  useEffect(() => {
-    setMounted(true);
-  }, [theme]);
-
-  if (!mounted) {
-    return null;
-  }
-
+  /*
+    页头与装饰层直接服务端渲染，Twikoo 评论区仍由 Suspense 懒加载。
+    原先用 mounted + useTheme 门控整页，静态 HTML 完全为空，
+    留言板页面在搜索引擎眼里没有任何内容。
+  */
   return (
     <div className="min-h-screen relative overflow-hidden">
       {/* 留言板使用 Twikoo 后端，仅在此页提前建连 */}

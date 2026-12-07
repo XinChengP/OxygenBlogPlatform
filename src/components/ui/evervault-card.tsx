@@ -75,7 +75,11 @@ export function CardPattern({ mouseX, mouseY, randomString }: any) {
   const mobileStyle = { maskImage: mobileMaskImage, WebkitMaskImage: mobileMaskImage };
 
   return (
-    <div className="pointer-events-none">
+    /*
+      整层只是鼠标跟随的装饰字符雨，不承载信息。
+      如果不 aria-hidden，读屏会在头像卡片里念出 1500 个随机字母。
+    */
+    <div className="pointer-events-none" aria-hidden="true">
       <div className="absolute inset-0 rounded-2xl  [mask-image:linear-gradient(white,transparent)] group-hover/card:opacity-50 md:opacity-0 opacity-100"></div>
       <motion.div
         className="absolute inset-0 rounded-2xl bg-gradient-to-r from-green-500 to-blue-700 md:opacity-0 opacity-100 group-hover/card:opacity-100 backdrop-blur-xl transition duration-500 md:block hidden"

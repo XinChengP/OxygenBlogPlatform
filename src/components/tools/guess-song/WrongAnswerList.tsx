@@ -81,7 +81,7 @@ export function WrongAnswerList({
                   'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
                   played
                     ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
-                    : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/15'
+                    : 'border-primary/30 bg-primary/10 text-primary-strong hover:bg-primary/15'
                 )}
               >
                 {played ? (

@@ -152,7 +152,7 @@ function SeriesBar({
           <BookOpenIcon className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
           <span className="truncate">{series} 系列</span>
         </span>
-        <span className="flex-shrink-0 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium tabular-nums">
+        <span className="flex-shrink-0 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong text-[10px] font-medium tabular-nums">
           {currentIndex >= 0 ? `${currentIndex + 1}/${articles.length}` : `共 ${articles.length} 篇`}
         </span>
 
@@ -162,11 +162,11 @@ function SeriesBar({
         {prevArticle && (
           <Link
             href={`/blogs/${encodeURIComponent(prevArticle.slug)}`}
-            className="group flex items-center gap-0.5 min-w-0 text-xs text-muted-foreground transition-colors hover:text-primary"
+            className="group flex items-center gap-0.5 min-w-0 text-xs text-muted-foreground transition-colors hover:text-primary-strong"
             title={`上一篇：${prevArticle.title}`}
           >
             <ChevronLeftIcon className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="max-w-[96px] sm:max-w-[140px] truncate group-hover:text-primary">
+            <span className="max-w-[96px] sm:max-w-[140px] truncate group-hover:text-primary-strong">
               {prevArticle.title}
             </span>
           </Link>
@@ -174,10 +174,10 @@ function SeriesBar({
         {nextArticle && (
           <Link
             href={`/blogs/${encodeURIComponent(nextArticle.slug)}`}
-            className="group flex items-center gap-0.5 min-w-0 text-xs text-muted-foreground transition-colors hover:text-primary"
+            className="group flex items-center gap-0.5 min-w-0 text-xs text-muted-foreground transition-colors hover:text-primary-strong"
             title={`下一篇：${nextArticle.title}`}
           >
-            <span className="max-w-[96px] sm:max-w-[140px] truncate group-hover:text-primary">
+            <span className="max-w-[96px] sm:max-w-[140px] truncate group-hover:text-primary-strong">
               {nextArticle.title}
             </span>
             <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" />
@@ -188,7 +188,7 @@ function SeriesBar({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="flex flex-shrink-0 items-center gap-0.5 text-xs text-muted-foreground transition-colors hover:text-primary"
+          className="flex flex-shrink-0 items-center gap-0.5 text-xs text-muted-foreground transition-colors hover:text-primary-strong"
         >
           全部 {articles.length} 篇
           <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
@@ -216,13 +216,13 @@ function SeriesBar({
                       aria-current="step"
                       className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-primary/10"
                     >
-                      <span className="flex-shrink-0 w-5 h-5 rounded bg-primary/20 text-primary text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      <span className="flex-shrink-0 w-5 h-5 rounded bg-primary/20 text-primary-strong-strong text-[10px] font-bold flex items-center justify-center tabular-nums">
                         {order}
                       </span>
-                      <span className="flex-1 min-w-0 text-xs font-medium text-primary truncate">
+                      <span className="flex-1 min-w-0 text-xs font-medium text-primary-strong truncate">
                         {article.title}
                       </span>
-                      <span className="flex-shrink-0 text-[10px] text-primary/80">当前阅读</span>
+                      <span className="flex-shrink-0 text-[10px] text-primary-strong">当前阅读</span>
                     </div>
                   );
                 }
@@ -232,10 +232,10 @@ function SeriesBar({
                     href={`/blogs/${encodeURIComponent(article.slug)}`}
                     className="group flex items-center gap-2 px-2.5 py-2 rounded-lg transition-colors hover:bg-primary/5"
                   >
-                    <span className="flex-shrink-0 w-5 h-5 rounded bg-muted/70 text-muted-foreground text-[10px] font-bold flex items-center justify-center tabular-nums group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                    <span className="flex-shrink-0 w-5 h-5 rounded bg-muted/70 text-muted-foreground text-[10px] font-bold flex items-center justify-center tabular-nums group-hover:bg-primary/10 group-hover:text-primary-strong transition-colors">
                       {order}
                     </span>
-                    <span className="flex-1 min-w-0 text-xs text-muted-foreground truncate group-hover:text-primary transition-colors">
+                    <span className="flex-1 min-w-0 text-xs text-muted-foreground truncate group-hover:text-primary-strong transition-colors">
                       {article.title}
                     </span>
                     <ChevronRightIcon className="h-3 w-3 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-primary" />
@@ -777,7 +777,7 @@ export default function ClientBlogDetail({
                     type="button"
                     onClick={() => jumpToReadingProgress(resumePercent)}
                     title={`回到上次阅读的位置（${resumePercent}%）`}
-                    className="group flex items-center gap-1.5 font-medium text-primary transition-opacity hover:opacity-75"
+                    className="group flex items-center gap-1.5 font-medium text-primary-strong transition-opacity hover:opacity-75"
                   >
                     <BookmarkIcon className="h-4 w-4" />
                     <span className="tabular-nums">续读 {resumePercent}%</span>
@@ -799,7 +799,7 @@ export default function ClientBlogDetail({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.4 }}
               >
-                <span className={`font-medium ${articleAgeInfo.type === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-primary'}`}>
+                <span className={`font-medium ${articleAgeInfo.type === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-primary-strong'}`}>
                   {articleAgeInfo.type === 'warning' ? '时效性提示' : '时效性说明'}
                 </span>
                 <span className="ml-2 text-muted-foreground">{articleAgeInfo.message}</span>
@@ -934,7 +934,7 @@ export default function ClientBlogDetail({
                         改用背景色打底 + 描边，让胶囊从渐变底上浮出来，
                         亮色模式呈白胶囊、暗色模式呈深胶囊，两种主题下都有清晰轮廓。
                       */
-                      className="px-3.5 py-1.5 bg-background/70 border border-border/40 text-primary rounded-full text-xs font-medium hover:bg-background hover:border-primary/40 transition-colors cursor-pointer"
+                      className="px-3.5 py-1.5 bg-background/70 border border-border/40 text-primary-strong rounded-full text-xs font-medium hover:bg-background hover:border-primary/40 transition-colors cursor-pointer"
                     >
                       {tag}
                     </span>

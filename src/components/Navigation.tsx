@@ -341,15 +341,15 @@ const Navigation = () => {
     const isCurrent = isActive(href);
     
     if (isCurrent || isDropdownItemActive) {
-      return `${baseClasses} ${isAtTop ? 'text-white' : 'text-primary dark:text-primary'}`;
+      return `${baseClasses} ${isAtTop ? 'text-white' : 'text-primary-strong dark:text-primary'}`;
     }
     
     if (isDropdown) {
-      return `${baseClasses} ${isAtTop ? 'text-white hover:text-white/80' : 'text-foreground hover:text-primary dark:hover:text-primary'}`;
+      return `${baseClasses} ${isAtTop ? 'text-white hover:text-white/80' : 'text-foreground hover:text-primary-strong dark:hover:text-primary'}`;
     }
 
     // 下拉菜单项与普通导航项的样式规则完全一致（原本就是同一段代码，合并避免重复）
-    return `${baseClasses} ${isAtTop ? 'text-white hover:text-white/80' : 'text-foreground hover:text-primary dark:hover:text-primary'}`;
+    return `${baseClasses} ${isAtTop ? 'text-white hover:text-white/80' : 'text-foreground hover:text-primary-strong dark:hover:text-primary'}`;
   }, [isActive, isAtTop]);
 
   // 渲染下拉菜单
@@ -407,8 +407,8 @@ const Navigation = () => {
                           ? 'text-white bg-white/10'
                           : 'text-white hover:text-white/80 hover:bg-white/10'
                         : pathname === item.href
-                          ? 'text-primary dark:text-primary bg-primary/10 dark:bg-primary/10'
-                          : 'text-foreground hover:text-primary dark:hover:text-primary hover:bg-muted/60'
+                          ? 'text-primary-strong dark:text-primary bg-primary/10 dark:bg-primary/10'
+                          : 'text-foreground hover:text-primary-strong dark:hover:text-primary hover:bg-muted/60'
                     }`}
                   >
                     {item.label}
@@ -480,7 +480,7 @@ const Navigation = () => {
                 className={`px-2 xl:px-3 py-2 rounded-md transition-colors duration-300 ${
                   isAtTop
                     ? 'text-white hover:text-white/80'
-                    : 'text-foreground hover:text-primary dark:hover:text-primary'
+                    : 'text-foreground hover:text-primary-strong dark:hover:text-primary'
                 }`}
               >
                 <Search className="w-4 h-4" />
@@ -500,7 +500,7 @@ const Navigation = () => {
               className={`p-2.5 transition-colors duration-300 ${
                 isAtTop
                   ? 'text-white hover:text-white/80'
-                  : 'text-foreground hover:text-primary dark:hover:text-primary'
+                  : 'text-foreground hover:text-primary-strong dark:hover:text-primary'
               }`}
             >
               <Search className="w-6 h-6" />
@@ -512,7 +512,7 @@ const Navigation = () => {
               className={`transition-colors duration-300 ${
                 isAtTop 
                   ? 'text-white hover:text-white/80' 
-                  : 'text-foreground hover:text-primary dark:hover:text-primary'
+                  : 'text-foreground hover:text-primary-strong dark:hover:text-primary'
               } p-2.5`}
               aria-label="切换菜单"
               aria-expanded={isMenuOpen}
@@ -563,8 +563,8 @@ const Navigation = () => {
                   aria-current={isActive(item.href) ? 'page' : undefined}
                   className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 text-right ${
                     pathname === item.href
-                      ? 'text-primary dark:text-primary bg-primary/10 dark:bg-primary/10'
-                      : 'text-foreground hover:text-primary dark:hover:text-primary hover:bg-muted/50'
+                      ? 'text-primary-strong dark:text-primary bg-primary/10 dark:bg-primary/10'
+                      : 'text-foreground hover:text-primary-strong dark:hover:text-primary hover:bg-muted/50'
                   }`}
                 >
                   {item.label}
@@ -588,8 +588,8 @@ const Navigation = () => {
                   aria-current={isActive(item.href) ? 'page' : undefined}
                   className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 text-right ${
                     pathname === item.href
-                      ? 'text-primary dark:text-primary bg-primary/10 dark:bg-primary/10'
-                      : 'text-foreground hover:text-primary dark:hover:text-primary hover:bg-muted/50'
+                      ? 'text-primary-strong dark:text-primary bg-primary/10 dark:bg-primary/10'
+                      : 'text-foreground hover:text-primary-strong dark:hover:text-primary hover:bg-muted/50'
                   }`}
                 >
                   {item.label}
@@ -613,8 +613,8 @@ const Navigation = () => {
                   aria-current={isActive(item.href) ? 'page' : undefined}
                   className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 text-right ${
                     pathname === item.href
-                      ? 'text-primary dark:text-primary bg-primary/10 dark:bg-primary/10'
-                      : 'text-foreground hover:text-primary dark:hover:text-primary hover:bg-muted/50'
+                      ? 'text-primary-strong dark:text-primary bg-primary/10 dark:bg-primary/10'
+                      : 'text-foreground hover:text-primary-strong dark:hover:text-primary hover:bg-muted/50'
                   }`}
                 >
                   {item.label}

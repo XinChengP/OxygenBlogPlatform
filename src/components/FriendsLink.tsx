@@ -58,7 +58,7 @@ function StatusReadout({ status }: { status: FriendStatusEntry }) {
     ? `在线${status.responseTimeMs !== null ? ` · ${status.responseTimeMs}ms` : ''}`
     : '离线';
   const tone = status.online
-    ? 'text-emerald-600 dark:text-emerald-400'
+    ? 'text-emerald-700 dark:text-emerald-400'
     : 'text-red-500 dark:text-red-400';
   const dot = status.online ? 'bg-emerald-500' : 'bg-red-400';
 
@@ -97,7 +97,7 @@ function FriendCard({
       href={link.url}
       target="_blank"
       rel="noopener noreferrer"
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 1, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: 0.4,
@@ -162,7 +162,7 @@ function FriendCard({
 
       {/* 底部信息行：mt-auto 把它压到卡片底边，保证同一行两张名片底部对齐 */}
       <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-        <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground/65">
+        <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
           {getDisplayHost(link.url)}
         </span>
         {status && <StatusReadout status={status} />}
@@ -194,8 +194,7 @@ function VacantCard({ index }: { index: number }) {
     <motion.a
       href="#exchange"
       onClick={handleScrollToExchange}
-      aria-label="申请交换友链，查看申请方式"
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 1, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: 0.4,
@@ -239,8 +238,8 @@ function VacantCard({ index }: { index: number }) {
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-        <span className="font-mono text-[11px] text-muted-foreground/65">空缺席位</span>
-        <span className="text-[11px] font-medium text-primary">查看方式</span>
+        <span className="font-mono text-[11px] text-muted-foreground">空缺席位</span>
+        <span className="text-[11px] font-medium text-primary-strong">查看方式</span>
       </div>
     </motion.a>
   );
@@ -258,13 +257,10 @@ function VacantCard({ index }: { index: number }) {
  * 3. 桌面三列下名片更紧凑，空席位排在网格末尾的下一行首格
  */
 export default function FriendsLink() {
-  const [mounted, setMounted] = useState(false);
   // 巡检数据缺失或未生成时保持 null，状态读数整体不渲染
   const [statusData, setStatusData] = useState<FriendsStatusFile | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-
     let cancelled = false;
     fetch(getAssetPath('/friends-status.json'), { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
@@ -313,17 +309,11 @@ export default function FriendsLink() {
 
   const showGroupHeadings = groups.length > 1;
 
-  // 骨架：与正式名片同尺寸节奏（桌面三列 / 平板两列 / 手机一列）
-  if (!mounted) {
-    return (
-      <div className="grid animate-pulse grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[172px] rounded-xl bg-muted" />
-        ))}
-      </div>
-    );
-  }
-
+  /*
+    名片直接服务端渲染：友链数据是构建期常量，状态巡检结果只在客户端补。
+    原先这里用 mounted 门控，静态 HTML 只剩骨架，既抓不到友链文本，
+    水合后骨架又整体换成真名片，造成约 0.28 的 CLS。
+  */
   return (
     <div>
       {friendsLinks.length === 0 ? (
@@ -347,7 +337,7 @@ export default function FriendsLink() {
                   <span className="text-[11px] font-medium text-muted-foreground">
                     {group.key ? friendCategoryLabels[group.key] : '其他'}
                   </span>
-                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground/50">
+                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
                     {group.items.length}
                   </span>
                   <span className="flex-1 border-b border-border/50" />

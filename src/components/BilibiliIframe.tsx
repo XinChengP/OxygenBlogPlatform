@@ -56,7 +56,8 @@ export default function BilibiliIframe({
     <div className={`my-8 rounded-xl overflow-hidden shadow-lg relative ${className}`}>
       {isLoading && (
         <div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 flex items-center justify-center z-10">
-          <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
+          {/* gray-500 在 gray-100 上只有 4.39:1，略低于 AA；压深一档 */}
+          <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-300">
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
             <span className="text-sm">视频加载中...</span>
           </div>

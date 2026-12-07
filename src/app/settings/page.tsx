@@ -92,7 +92,7 @@ export default function SettingsPage() {
                     <h2 className="text-2xl font-bold text-foreground">
                       模式设置
                     </h2>
-                    <span className="px-3 py-1 rounded-full text-sm font-medium bg-primary/10 text-primary">
+                    <span className="px-3 py-1 rounded-full text-sm font-medium bg-primary/10 text-primary-strong">
                       {theme === 'light' ? '浅色模式' : theme === 'dark' ? '深色模式' : '跟随系统'}
                     </span>
                   </div>

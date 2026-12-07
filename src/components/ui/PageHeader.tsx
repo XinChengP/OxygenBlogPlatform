@@ -108,9 +108,13 @@ export default function PageHeader({
 
   /* 入场参数统一走 src/utils/motion.ts：
      页头是整页门面，容器用慢档 0.55s，子项用标准档 0.35s；
-     位移收敛到 14px，避免标题从上方大距离滑入造成"闪一下"的观感 */
+     位移收敛到 14px，避免标题从上方大距离滑入造成"闪一下"的观感。
+
+     hidden 态的 opacity 必须是 1：静态导出时页头文字就是首屏 LCP，
+     若初始 opacity:0，浏览器要等 framer-motion 水合后才把它算作已绘制，
+     实测移动端 LCP 被推到 5~6 秒。只保留位移，文字首帧就可见。 */
   const containerVariants: Variants = {
-    hidden: { opacity: 0, y: animate ? -MOTION_DISTANCE : 0 },
+    hidden: { opacity: 1, y: animate ? -MOTION_DISTANCE : 0 },
     visible: { 
       opacity: 1, 
       y: 0,
@@ -123,7 +127,7 @@ export default function PageHeader({
   };
 
   const itemVariants: Variants = {
-    hidden: { opacity: 0, y: animate ? MOTION_DISTANCE : 0 },
+    hidden: { opacity: 1, y: animate ? MOTION_DISTANCE : 0 },
     visible: { 
       opacity: 1, 
       y: 0,

@@ -114,7 +114,7 @@ ps：危险行为请勿模仿（bushi）
 
 ![赛博签名](/Blogabout/luoyao-zhoubian/铣床加工.jpg)
 
-详见隔壁：[《搓了一个DXF转G代码的小工具》](/blogs/gcode-generation-tool)
+详见隔壁：[《搓了一个DXF转G代码的小工具》](/blogs/gcode-generation-tool/)
 厨力爆炸好吧
 
 <div class="image-grid image-grid-5-3-2 image-grid-equal-height"><img src="/Blogabout/luoyao-zhoubian/来源.png" alt="参考" /><img src="/Blogabout/luoyao-zhoubian/图纸.png" alt="自己画图纸" /><img src="/Blogabout/luoyao-zhoubian/棋.jpg" alt="棋" /></div>

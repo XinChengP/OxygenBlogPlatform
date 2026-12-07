@@ -70,7 +70,7 @@ function mergeIndices(indices: readonly RangeTuple[]): RangeTuple[] {
 }
 
 /** 高亮标记的统一样式：天依蓝底色 + 半透明强调 */
-const MARK_CLASS = 'bg-primary/15 text-primary font-semibold rounded-sm px-0.5';
+const MARK_CLASS = 'bg-primary/15 text-primary-strong font-semibold rounded-sm px-0.5';
 
 /**
  * 按命中区间渲染带高亮的文本

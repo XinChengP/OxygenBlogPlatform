@@ -4,7 +4,7 @@
  */
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW, MOTION_STAGGER } from '@/utils/motion';
 import { useTheme } from 'next-themes';
@@ -65,7 +65,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
      外部链接不加 data-skip-external-guard，保持全站外链守卫统一拦截提醒 */
   const renderActionButtons = () => {
     // 所有按钮统一使用同一套天依蓝样式，视觉保持一致
-    const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary"
+    const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary-strong"
       + " hover:bg-primary/20 hover:border-primary/70 transition-colors duration-200"
       + " flex items-center justify-center gap-2";
 
@@ -98,11 +98,13 @@ function ToolCard({ tool, index }: ToolCardProps) {
             target="_blank"
             rel="noopener noreferrer"
             title="查看源码仓库"
-            aria-label={`查看 ${tool.name} 的源码仓库`}
+            /* 可访问名称必须包含按钮上的可见文字「前往仓库」，
+               否则读屏用户听到的与视觉用户看到的不一致 */
+            aria-label={`前往仓库：查看 ${tool.name} 的源码仓库`}
             className={primaryClass}
           >
             <span>前往仓库</span>
-            <span>↗</span>
+            <span aria-hidden="true">↗</span>
           </a>
         )}
       </>
@@ -161,31 +163,18 @@ function ToolCard({ tool, index }: ToolCardProps) {
 export default function ToolsPage() {
   const { resolvedTheme } = useTheme();
   const { containerStyle } = useBackgroundStyle('tools');
-  const [mounted, setMounted] = useState(false);
-
-  // 确保组件已挂载
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // 小工具页面浏览统计 - 在组件挂载时上报
   useEffect(() => {
-    if (mounted) {
-      // 延迟上报，确保 SDK 已加载
-      const timer = setTimeout(() => {
-        trackPageView('小工具首页', {
-          toolCount: getActiveTools().length
-        });
-      }, 1000);
+    // 延迟上报，确保 SDK 已加载
+    const timer = setTimeout(() => {
+      trackPageView('小工具首页', {
+        toolCount: getActiveTools().length
+      });
+    }, 1000);
 
-      return () => clearTimeout(timer);
-    }
-  }, [mounted]);
-
-  // 如果组件未挂载，显示占位符
-  if (!mounted) {
-    return null;
-  }
+    return () => clearTimeout(timer);
+  }, []);
 
   const isDark = resolvedTheme === 'dark';
 
@@ -208,9 +197,12 @@ export default function ToolsPage() {
           className="mb-12"
         />
 
-        {/* 主内容区（移除分类侧边栏后改为全宽单列布局） */}
+        {/* 主内容区（移除分类侧边栏后改为全宽单列布局）
+            静态导出时不要用 initial opacity:0 门控正文：
+            慢网/弱设备水合前整页会是空白，LCP 也被推后。
+            这里直接从最终状态渲染，卡片自身仍有轻微的入场位移。 */}
         <motion.main
-          initial={{ opacity: 0, y: MOTION_DISTANCE }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: MOTION_DURATION_SLOW, delay: 0.2 }}
         >
@@ -224,6 +216,8 @@ export default function ToolsPage() {
           {/* 特色工具展示 */}
           {featuredTools.length > 0 && (
             <div className="mb-10">
+              {/* 卡片标题是 h3，这里补一个 h2 承接 h1 → h3，避免标题层级跳级 */}
+              <h2 className="sr-only">特色工具</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {featuredTools.map((tool, index) => (
                   <ToolCard key={tool.id} tool={tool} index={index} />
@@ -234,10 +228,13 @@ export default function ToolsPage() {
 
           {/* 普通工具展示区域（排除特色工具后的剩余激活工具） */}
           {normalTools.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {normalTools.map((tool, index) => (
-                <ToolCard key={tool.id} tool={tool} index={index} />
-              ))}
+            <div>
+              <h2 className="sr-only">全部工具</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {normalTools.map((tool, index) => (
+                  <ToolCard key={tool.id} tool={tool} index={index} />
+                ))}
+              </div>
             </div>
           )}
         </motion.main>
