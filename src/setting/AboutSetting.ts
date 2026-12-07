@@ -686,7 +686,7 @@ export const friendsLinks: FriendLink[] = [
     url: "https://hungryluo.top",
     description: "锦依卫-饿魔的个人博客，一个分享折腾日常的温馨小窝awa～",
     // 头像为对方站点远程资源，与 alimey 的处理方式一致，直接引用远程链接
-    avatar: "https://hungryluo.top/usr/uploads/avatar.png",
+    avatar: "https://hungryluo.top/uploads/icon-20261113-11ee08ff06088431.png",
     category: 'blog'
   }
 ];
