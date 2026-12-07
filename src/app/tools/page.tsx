@@ -6,6 +6,22 @@
 
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
+import {
+  FileText,
+  Languages,
+  Gamepad2,
+  Music2,
+  QrCode,
+  Cog,
+  Piano,
+  MessagesSquare,
+  Images,
+  HardDriveDownload,
+  ListChecks,
+  Film,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW, MOTION_STAGGER } from '@/utils/motion';
 import { useTheme } from 'next-themes';
 import {
@@ -17,6 +33,30 @@ import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import Link from 'next/link';
 import PageHeader from '@/components/ui/PageHeader';
 import { trackToolView, trackPageView } from '@/components/Analytics';
+
+/**
+ * 工具图标映射
+ *
+ * 全站按钮、导航与卡片都用 Lucide 线性图标，工具卡原先的 emoji 与整体风格不统一。
+ * 这里按 toolsSetting 里的 icon 键名统一映射，新增工具只需补一个键；
+ * 忘记配时回退到扳手，避免卡片出现空白图标块。
+ */
+const TOOL_ICON_MAP: Record<string, LucideIcon> = {
+  markdown: FileText,
+  pinyin: Languages,
+  gamepad: Gamepad2,
+  music: Music2,
+  qrcode: QrCode,
+  cog: Cog,
+  piano: Piano,
+  message: MessagesSquare,
+  images: Images,
+  'hard-drive': HardDriveDownload,
+  'list-checks': ListChecks,
+  film: Film,
+};
+
+const DEFAULT_TOOL_ICON = Wrench;
 
 
 
@@ -43,6 +83,9 @@ function GitHubIcon({ className }: { className?: string }) {
 }
 
 function ToolCard({ tool, index }: ToolCardProps) {
+  /* 统一线性图标：emoji 在不同系统渲染差异大，也压不住全站的天依蓝线条风格 */
+  const Icon = TOOL_ICON_MAP[tool.icon] ?? DEFAULT_TOOL_ICON;
+
   /* 工具卡迁入全站玻璃令牌：强档 glass-card-strong（近实底 + 细微通透），
      与文章正文面板同档；卡量少（<10），backdrop-blur 合成开销可忽略 */
   const getGlassStyle = (baseStyle: string) => {
@@ -128,7 +171,10 @@ function ToolCard({ tool, index }: ToolCardProps) {
       whileHover={{ y: -3 }}
     >
       <div className="flex items-center gap-3 mb-4">
-        <span className="text-2xl">{tool.icon}</span>
+        {/* 图标容器沿用全站 primary/10 底色 + 天依蓝线稿，与关于页/学习页图标块一致 */}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary-strong shadow-sm">
+          <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+        </span>
         <h3 className="text-lg font-semibold text-foreground">
           {tool.name}
         </h3>
