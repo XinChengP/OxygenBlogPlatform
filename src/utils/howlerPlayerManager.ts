@@ -35,6 +35,18 @@ const MAX_PLAY_HISTORY_STACK = 100;
 /** Media Session 位置状态更新间隔（毫秒） */
 const MEDIA_POSITION_UPDATE_INTERVAL_MS = 1000;
 
+/**
+ * 彩蛋歌曲（歌单中的实际歌名）
+ *
+ * 除单曲循环外（列表循环与随机模式）：
+ * - 播放《花骨朵》后，下一首强制为《通草花》；
+ * - 播放《通草花》后，把《花骨朵》移出本次播放队列。
+ *
+ * 单曲循环模式保持原有行为，不触发彩蛋。
+ */
+const EASTER_EGG_LEAD_SONG = '花骨朵';
+const EASTER_EGG_FOLLOW_SONG = '通草花';
+
 // ==================== 工具函数 ====================
 
 /**
@@ -81,6 +93,30 @@ function getSongIdentity(song: {
  */
 function getSongNameArtistKey(song: { name: string; artist: string }): string {
   return `${song.name.trim().toLowerCase()}|${song.artist.trim().toLowerCase()}`;
+}
+
+/**
+ * 判断歌曲是否为指定歌名的彩蛋歌曲
+ */
+function isSongNamed(song: ProcessedAudioItem | undefined, name: string): boolean {
+  return song?.name.trim() === name;
+}
+
+/**
+ * 比较两个播放列表是否等价（歌名 + 歌手 + 来源）
+ */
+function arePlaylistsEqual(
+  a: ProcessedAudioItem[],
+  b: ProcessedAudioItem[]
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+
+  for (let i = 0; i < a.length; i++) {
+    if (getSongIdentity(a[i]) !== getSongIdentity(b[i])) return false;
+  }
+
+  return true;
 }
 
 // ==================== 自定义事件类型定义 ====================
@@ -189,6 +225,14 @@ class HowlerPlayerManager {
 
   /** 当前播放模式（默认随机播放） */
   private playMode: PlayMode = 'random';
+
+  /**
+   * 彩蛋状态：《花骨朵》是否已被《通草花》移出本次播放队列
+   *
+   * 只存在于当前管理器实例（即本次页面会话）；在线歌单刷新或路由切换
+   * 重新同步列表时，仍按此标记过滤，避免《花骨朵》被重新加回来。
+   */
+  private easterEggLeadRemoved = false;
 
   /** 当前 Howl 音频实例 */
   private howl: Howl | null = null;
@@ -471,7 +515,13 @@ class HowlerPlayerManager {
     this.playing = false;
     this.syncPlaybackClass();
 
-    const song = this.playlist[index];
+    // 彩蛋：除单曲循环外，播放《通草花》时把《花骨朵》移出本次播放队列
+    this.applyEasterEggRemoval();
+
+    // 彩蛋另一半缺失时（典型为旧歌单缓存），请求界面刷新在线歌单
+    this.notifyEasterEggPairMissing();
+
+    const song = this.playlist[this.currentIndex];
 
     // 创建新的 Howl 实例，将 autoPlay 传入构造函数内部处理
     // 避免音频已缓存时 load 事件在 once 监听器挂载前触发导致无法自动播放
@@ -481,9 +531,10 @@ class HowlerPlayerManager {
     this.applyLoopByMode();
 
     // 通知 UI 与预加载器：当前歌曲已切换
+    // 注意使用 this.currentIndex：彩蛋移除歌曲后索引可能已重新定位
     const nextIndex = this.peekNextIndex();
     this.emitEvent('song-change', {
-      index,
+      index: this.currentIndex,
       nextIndex,
     } as SongChangeEventDetail);
 
@@ -723,9 +774,13 @@ class HowlerPlayerManager {
 
     this.userInitiated = true;
 
-    const nextIndex = this.playMode === 'single'
-      ? (this.currentIndex + 1) % this.playlist.length
-      : this.getNextIndex();
+    // 彩蛋规则优先：播放《花骨朵》后下一首固定为《通草花》（单曲循环模式除外）
+    const forcedIndex = this.getEasterEggNextIndex();
+    const nextIndex = forcedIndex >= 0
+      ? forcedIndex
+      : this.playMode === 'single'
+        ? (this.currentIndex + 1) % this.playlist.length
+        : this.getNextIndex();
 
     this.loadSong(nextIndex, true);
   }
@@ -965,9 +1020,19 @@ class HowlerPlayerManager {
   updatePlaylist(newPlaylist: ProcessedAudioItem[]) {
     if (newPlaylist.length === 0) return;
 
+    // 彩蛋已把《花骨朵》移出本次队列：歌单刷新/路由切换时继续过滤，避免被加回来
+    const visiblePlaylist = this.easterEggLeadRemoved
+      ? newPlaylist.filter(song => !isSongNamed(song, EASTER_EGG_LEAD_SONG))
+      : newPlaylist;
+
+    if (visiblePlaylist.length === 0) return;
+
+    // 过滤后与当前队列一致时直接返回，避免无意义地重置随机队列与播放历史
+    if (arePlaylistsEqual(this.playlist, visiblePlaylist)) return;
+
     const currentSong = this.getCurrentSong();
 
-    let nextPlaylist = [...newPlaylist];
+    let nextPlaylist = [...visiblePlaylist];
     let nextIndex = 0;
     let shouldReloadFirstSong = false;
     const wasPlaying = this.playing;
@@ -991,6 +1056,14 @@ class HowlerPlayerManager {
         // 本地兜底列表被在线列表替换：切到在线第一首，保持原来的播放/暂停状态
         shouldReloadFirstSong = true;
         nextIndex = 0;
+      } else if (
+        this.easterEggLeadRemoved &&
+        isSongNamed(currentSong, EASTER_EGG_LEAD_SONG)
+      ) {
+        // 彩蛋已移除《花骨朵》：即使它还是当前歌，也不要再塞回队列，
+        // 直接切到过滤后的第一首，避免音频与索引指向不一致
+        shouldReloadFirstSong = true;
+        nextIndex = 0;
       } else {
         // 在线歌曲被移出歌单：保留当前歌曲，避免播放中断
         nextPlaylist = [currentSong, ...nextPlaylist];
@@ -1005,6 +1078,7 @@ class HowlerPlayerManager {
 
     this.emitEvent('playlist-update', {
       length: nextPlaylist.length,
+      playlist: [...nextPlaylist],
     });
 
     if (shouldReloadFirstSong) {
@@ -1087,6 +1161,89 @@ class HowlerPlayerManager {
    */
   getCurrentTime(): number {
     return this.currentTime;
+  }
+
+  // ==================== 彩蛋逻辑 ====================
+
+  /**
+   * 获取彩蛋强制指定的下一首索引
+   *
+   * 除单曲循环外，当前播放《花骨朵》且歌单中同时存在《通草花》时，
+   * 下一首固定为《通草花》。返回 -1 表示当前不受彩蛋影响。
+   */
+  private getEasterEggNextIndex(): number {
+    // 单曲循环保持原样，不触发彩蛋
+    if (this.playMode === 'single') return -1;
+    if (this.playlist.length <= 1) return -1;
+
+    if (!isSongNamed(this.playlist[this.currentIndex], EASTER_EGG_LEAD_SONG)) {
+      return -1;
+    }
+
+    const followIndex = this.playlist.findIndex(song =>
+      isSongNamed(song, EASTER_EGG_FOLLOW_SONG)
+    );
+
+    return followIndex >= 0 && followIndex !== this.currentIndex ? followIndex : -1;
+  }
+
+  /**
+   * 播放《通草花》后，把《花骨朵》移出本次播放队列
+   *
+   * 除单曲循环外，且两首歌都在当前歌单中时生效。
+   * 移除后当前歌曲索引会重新定位，并通知 UI 同步列表。
+   */
+  private applyEasterEggRemoval() {
+    if (this.playMode === 'single') return;
+    if (!isSongNamed(this.playlist[this.currentIndex], EASTER_EGG_FOLLOW_SONG)) return;
+
+    const hasLeadSong = this.playlist.some(song =>
+      isSongNamed(song, EASTER_EGG_LEAD_SONG)
+    );
+    if (!hasLeadSong) return;
+
+    const currentIdentity = getSongIdentity(this.playlist[this.currentIndex]);
+    this.playlist = this.playlist.filter(
+      song => !isSongNamed(song, EASTER_EGG_LEAD_SONG)
+    );
+    this.easterEggLeadRemoved = true;
+
+    // 列表缩短后按身份重新定位当前歌曲，避免索引错位
+    const nextCurrentIndex = this.playlist.findIndex(
+      song => getSongIdentity(song) === currentIdentity
+    );
+    this.currentIndex = nextCurrentIndex >= 0
+      ? nextCurrentIndex
+      : Math.max(0, Math.min(this.currentIndex, this.playlist.length - 1));
+
+    // 旧索引已失效，清空“上一首”历史并重建随机队列
+    this.playHistoryStack = [];
+    this.regenerateRandomOrder();
+
+    // UI 的播放列表需要同步移除后的实际队列
+    this.emitEvent('playlist-update', {
+      length: this.playlist.length,
+      playlist: [...this.playlist],
+    });
+  }
+
+  /**
+   * 彩蛋依赖的两首歌必须同时存在于当前歌单。
+   *
+   * 在线歌单可能在长期停留的页面里没有及时刷新（例如《通草花》后来才被
+   * 加进歌单），此时播放《花骨朵》无法强制下一首。这里发出一次事件，
+   * 由 UI 层按需强制刷新在线歌单，刷新完成后下一首规则即可正常生效。
+   */
+  private notifyEasterEggPairMissing() {
+    if (this.playMode === 'single') return;
+    if (!isSongNamed(this.playlist[this.currentIndex], EASTER_EGG_LEAD_SONG)) return;
+
+    const hasFollowSong = this.playlist.some(song =>
+      isSongNamed(song, EASTER_EGG_FOLLOW_SONG)
+    );
+    if (hasFollowSong) return;
+
+    this.emitEvent('easter-egg-pair-missing');
   }
 
   // ==================== 随机播放逻辑 ====================
@@ -1193,6 +1350,10 @@ class HowlerPlayerManager {
     if (this.playlist.length === 0) return 0;
     if (this.playlist.length === 1) return 0;
 
+    // 彩蛋规则优先：除单曲循环外，《花骨朵》的下一首固定为《通草花》
+    const forcedIndex = this.getEasterEggNextIndex();
+    if (forcedIndex >= 0) return forcedIndex;
+
     switch (this.playMode) {
       case 'single':
         // 自动结束时的单曲循环由 Howl.loop 处理；这里作为失败兜底返回下一首
@@ -1215,6 +1376,10 @@ class HowlerPlayerManager {
   peekNextIndex(): number {
     if (this.playlist.length === 0) return -1;
     if (this.playlist.length === 1) return 0;
+
+    // 彩蛋规则优先，保证预加载的下一首与实际播放一致
+    const forcedIndex = this.getEasterEggNextIndex();
+    if (forcedIndex >= 0) return forcedIndex;
 
     switch (this.playMode) {
       case 'single':

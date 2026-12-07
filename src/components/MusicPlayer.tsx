@@ -236,6 +236,9 @@ const MusicPlayerComponent = function MusicPlayer({
   /** 上次因在线 URL 过期而刷新歌单的时间，避免连续失败时反复请求 */
   const lastOnlineRefreshRef = useRef(0);
 
+  /** 上次因彩蛋缺少《通草花》而强制刷新歌单的时间，避免重复请求 */
+  const lastEasterEggRefreshRef = useRef(0);
+
   /** 播放器外层容器 DOM 引用 */
   const playerWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -344,8 +347,15 @@ const MusicPlayerComponent = function MusicPlayer({
     if (arePlaylistsEqual(currentPlaylist, list)) return;
 
     manager.updatePlaylist(list);
+
+    // 彩蛋可能已把《花骨朵》移出队列：界面与预加载器都以管理器中的
+    // 实际列表为准，避免继续使用完整歌单导致索引错位
+    const effectiveList = manager.getPlaylist();
+    setAudioList(prev => (
+      arePlaylistsEqual(prev, effectiveList) ? prev : effectiveList
+    ));
     MusicPlayerPreloader.getInstance().updatePlaylist(
-      toPreloaderPlaylist(list),
+      toPreloaderPlaylist(effectiveList),
       manager.getCurrentIndex(),
       manager.getPlayMode()
     );
@@ -628,13 +638,19 @@ const MusicPlayerComponent = function MusicPlayer({
     try {
       // autoPlay 为 undefined 时，由管理器根据上次保存的 paused 状态决定
       manager.init(audioList, autoPlay === undefined ? {} : { autoPlay });
+
+      // 彩蛋可能在初始化时就移除了《花骨朵》，以管理器中的实际列表为准
+      const effectiveList = manager.getPlaylist();
+      setAudioList(prev => (
+        arePlaylistsEqual(prev, effectiveList) ? prev : effectiveList
+      ));
       setIsInitialized(true);
       setIsLoading(false);
       syncStateFromManager();
 
       // 设置预加载器（当前歌曲由 Howler 加载，预加载器只负责下一首）
       MusicPlayerPreloader.getInstance().setupPlaylist(
-        toPreloaderPlaylist(audioList),
+        toPreloaderPlaylist(effectiveList),
         manager.getCurrentIndex(),
         manager.getPlayMode()
       );
@@ -696,6 +712,29 @@ const MusicPlayerComponent = function MusicPlayer({
       setCoverError(false);
     };
 
+    /**
+     * 管理器内部改变了播放队列（例如彩蛋移除了《花骨朵》）
+     * 同步到界面列表与预加载器，保证索引一致
+     */
+    const handlePlaylistUpdate = (detail: {
+      length: number;
+      playlist?: ProcessedAudioItem[];
+    }) => {
+      if (!detail?.playlist) return;
+
+      const nextList = detail.playlist;
+      setAudioList(prev => (
+        arePlaylistsEqual(prev, nextList) ? prev : nextList
+      ));
+      setCurrentIndex(manager.getCurrentIndex());
+      setCoverError(false);
+      MusicPlayerPreloader.getInstance().updatePlaylist(
+        toPreloaderPlaylist(nextList),
+        manager.getCurrentIndex(),
+        manager.getPlayMode()
+      );
+    };
+
     const handleVolumeChange = () => {
       setVolume(manager.getVolume());
       setIsMuted(manager.isMuted());
@@ -740,9 +779,31 @@ const MusicPlayerComponent = function MusicPlayer({
       });
     };
 
+    /**
+     * 彩蛋需要的《通草花》不在当前歌单（典型为旧歌单缓存）：
+     * 强制刷新一次在线歌单，刷新完成后下一首规则即可生效
+     */
+    const handleEasterEggPairMissing = () => {
+      const now = Date.now();
+      if (now - lastEasterEggRefreshRef.current < 5 * 60 * 1000) return;
+      lastEasterEggRefreshRef.current = now;
+
+      void musicConfigManager
+        .loadOnlineProcessedAudioListAsync({ forceRefresh: true })
+        .then((list) => {
+          if (list.length === 0) return;
+          syncManagerPlaylist(musicConfigManager.getProcessedAudioList());
+        })
+        .catch((error) => {
+          console.warn('[MusicPlayer] 彩蛋歌单刷新失败:', error);
+        });
+    };
+
     manager.addEventListener('play', handlePlay);
     manager.addEventListener('pause', handlePause);
     manager.addEventListener('listswitch', handleListSwitch);
+    manager.addEventListener('playlist-update', handlePlaylistUpdate);
+    manager.addEventListener('easter-egg-pair-missing', handleEasterEggPairMissing);
     manager.addEventListener('volumechange', handleVolumeChange);
     manager.addEventListener('play-mode-change', handlePlayModeChange);
     manager.addEventListener('lyrics-toggle', handleLyricsToggle);
@@ -753,6 +814,8 @@ const MusicPlayerComponent = function MusicPlayer({
       manager.removeEventListener('play', handlePlay);
       manager.removeEventListener('pause', handlePause);
       manager.removeEventListener('listswitch', handleListSwitch);
+      manager.removeEventListener('playlist-update', handlePlaylistUpdate);
+      manager.removeEventListener('easter-egg-pair-missing', handleEasterEggPairMissing);
       manager.removeEventListener('volumechange', handleVolumeChange);
       manager.removeEventListener('play-mode-change', handlePlayModeChange);
       manager.removeEventListener('lyrics-toggle', handleLyricsToggle);
