@@ -52,7 +52,8 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
     灯箱先用 640 缩略图立即出图，再在后台加载 large（没有 large 时回退原图）。
     “下载原图”入口始终指向 currentImage.src，不受预览使用 large 的影响。
   */
-  const thumbSrc = currentImage.thumbnail || currentImage.src;
+  // 动图先用动态缩略图立即出画面，再后台换原图；静图仍用静态缩略图
+  const thumbSrc = currentImage.thumbnailAnimated || currentImage.thumbnail || currentImage.src;
   const hdSrc = currentImage.large || currentImage.src;
   const [previewSrc, setPreviewSrc] = useState(thumbSrc);
   const [hdStatus, setHdStatus] = useState<'ready' | 'loading' | 'error' | 'slow'>(
@@ -62,7 +63,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
   // 用 layout effect：切换上一张/下一张时在绘制前把主图重置为新缩略图，
   // 避免先闪一帧上一张的高清图。
   useLayoutEffect(() => {
-    const thumb = currentImage.thumbnail || currentImage.src;
+    const thumb = currentImage.thumbnailAnimated || currentImage.thumbnail || currentImage.src;
     const hd = currentImage.large || currentImage.src;
 
     setPreviewSrc(thumb);

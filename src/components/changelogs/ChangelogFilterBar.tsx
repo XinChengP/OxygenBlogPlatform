@@ -51,11 +51,11 @@ const CHIP_IDLE_CLASS =
 /**
  * 使用主题主色的选中态
  *
- * 天依蓝 (#66ccff) 的亮度较高，原实现用 primary-foreground（近白）压在上面
- * 对比度只有约 1.7:1。这里固定使用深色文字，保证小字号也能看清。
+ * 按设计需求，蓝底 chip 统一使用白字，与全站 primary-foreground 保持一致。
+ * 注意天依蓝上的白字对比度偏低，小字号会偏淡；若需提升可读性，优先加深底色。
  */
 const CHIP_ACTIVE_PRIMARY_CLASS =
-  'border-transparent bg-primary text-[#0f172a] shadow-[0_2px_12px_-3px_rgba(102,204,255,0.65)]';
+  'border-transparent bg-primary text-white shadow-[0_2px_12px_-3px_rgba(102,204,255,0.65)]';
 
 /** 计数数字：等宽 + 略降透明度，避免和标签文字抢注意力 */
 const COUNT_CLASS = 'font-mono text-[10px] tabular-nums opacity-70';

@@ -36,6 +36,8 @@ const THUMB_TIMEOUT_MS = 15000;
 const VIEWPORT_ROOT_MARGIN = '800px 0px';
 // 没有缩略图时，只有明确知道原图很小才允许直接使用原图
 const SMALL_ORIGINAL_LIMIT = 512 * 1024;
+// 悬停动图的触发延迟：鼠标快速扫过卡片时不加载动图，减少无意义请求
+const HOVER_PLAY_DELAY_MS = 180;
 
 // ImageCard组件 — 图片画框：悬停显示标题与编号
 /**
@@ -74,6 +76,39 @@ const ImageCard = ({
     现在只有进入视口附近才开始计时与重连；首屏高优先级图片直接置为 true。
   */
   const [isNearViewport, setIsNearViewport] = useState(priority === 'high');
+
+  /*
+    动图悬停播放。
+
+    网格默认只显示静态首帧：一次渲染十几二十张 GIF/动态 WebP 时，浏览器会
+    同时解码所有动图，主线程被解码任务打满，滚动就掉帧。动图源改为按需加载，
+    鼠标悬停到某张卡片时才把动画叠上去，移开即卸载；同一时刻最多一张在解码。
+    触屏设备与“减少动态效果”偏好下不触发。
+  */
+  const [isHoverPlaying, setIsHoverPlaying] = useState(false);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animatedSrc = useMemo(
+    () => (image.thumbnailAnimated ? getAssetPath(image.thumbnailAnimated) : ''),
+    [image.thumbnailAnimated]
+  );
+
+  const handlePointerEnter = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    if (!animatedSrc || event.pointerType !== 'mouse') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => {
+      hoverTimerRef.current = null;
+      setIsHoverPlaying(true);
+    }, HOVER_PLAY_DELAY_MS);
+  }, [animatedSrc]);
+
+  const handlePointerLeave = useCallback(() => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setIsHoverPlaying(false);
+  }, []);
 
   /*
     网格只使用缩略图。没有缩略图时：
@@ -231,6 +266,9 @@ const ImageCard = ({
       if (retryTimerRef.current) {
         clearTimeout(retryTimerRef.current);
       }
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current);
+      }
     };
   }, []);
 
@@ -287,6 +325,8 @@ const ImageCard = ({
           onClick();
         }
       }}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
     >
       {/* 画框：细边框 + 略偏移的底衬阴影，营造装裱感（悬停只加深阴影，不做位移/缩放） */}
       <div
@@ -322,6 +362,17 @@ const ImageCard = ({
             referrerPolicy="no-referrer"
             loading={priority === 'high' ? 'eager' : 'lazy'}
             fetchPriority={priority === 'high' ? 'high' : 'low'}
+            decoding="async"
+          />
+        )}
+
+        {/* 悬停时才挂载动图层；移开即卸载，动画解码随之停止 */}
+        {isHoverPlaying && animatedSrc && loadStatus === 'loaded' && (
+          <img
+            src={animatedSrc}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
             decoding="async"
           />
         )}

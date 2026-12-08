@@ -622,6 +622,13 @@ export const parseGitHubTreeToImages = (
     // GitHub Trees API 返回的路径可能是 URL 编码的
     const decodedPath = decodeURIComponent(item.path || '');
 
+    // 损坏路径（解码失败产生 U+FFFD）会凭空生成乱码分类，直接跳过并告警。
+    // GitHub API 返回 UTF-8 JSON，正常文件名不应包含替换字符。
+    if (hasBrokenPathChars(decodedPath)) {
+      console.warn('[Gallery] GitHub 目录树路径损坏，已跳过：', JSON.stringify(item.path));
+      continue;
+    }
+
     // 检查是否在指定路径下
     if (basePath && !decodedPath.startsWith(basePath + '/') && decodedPath !== basePath) {
       continue;
@@ -708,7 +715,8 @@ export interface R2ImageEntry {
   lastModified?: string; // 上传时间（ISO 字符串）
   width?: number;        // 图片宽度（清单生成器提供，用于首帧算出正确比例、消除重排）
   height?: number;       // 图片高度（同上）
-  thumb?: string;        // 缩略图相对路径（如 thumbs/LTYpicture/xx/001.webp），缺失则回退原图
+  thumb?: string;        // 静态缩略图相对路径（如 thumbs/LTYpicture/xx/001.webp），缺失则回退原图
+  animThumb?: string;    // 动图缩略图相对路径（如 .../001-xxxx-anim.webp），仅悬停/预览时加载
   large?: string;        // 高清预览图相对路径（1280/1920 WebP）；缺失时前端回退原图
 }
 
@@ -728,29 +736,102 @@ export const jsDelivrFallbackUrl = (path: string): string =>
   `https://testingcf.jsdelivr.net/gh/${GITHUB_IMAGE_REPO_CONFIG.owner}/${GITHUB_IMAGE_REPO_CONFIG.repo}@${GITHUB_IMAGE_REPO_CONFIG.branch}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /**
+ * 判断路径是否含损坏字符
+ *
+ * U+FFFD（替换字符）说明该路径在某个环节被按错误的编码解码过（例如 UTF-8
+ * 字节被截断），继续使用会让前端按损坏的目录名凭空生成一个“乱码分类”。
+ * 控制字符同样不允许出现在正常文件路径里。
+ */
+const hasBrokenPathChars = (value: string): boolean =>
+  value.includes('\uFFFD') || /[\u0000-\u001f\u007f]/.test(value);
+
+/**
+ * 从缩略图 / 高清图变体路径反推原图路径
+ *
+ * 变体文件名格式：`thumbs|large/<原图无扩展名>-<8位内容哈希>[-anim].webp`
+ * 清单的 `path` 损坏但 `thumb` 尚完整时，可用它恢复原图路径，避免丢弃图片。
+ *
+ * @param variantPath - 清单里的 thumb 或 large 路径
+ * @param brokenPath - 损坏的原图路径（只用来取扩展名）
+ * @returns 修复后的原图路径；无法可靠反推时返回 null
+ */
+const recoverOriginalPath = (
+  variantPath: string | undefined,
+  brokenPath: string
+): string | null => {
+  if (!variantPath || hasBrokenPathChars(variantPath)) return null;
+
+  const normalized = variantPath.replace(/^\/+/, '');
+  const firstSlash = normalized.indexOf('/');
+  if (firstSlash <= 0) return null;
+
+  const variantRoot = normalized.slice(0, firstSlash);
+  if (variantRoot !== 'thumbs' && variantRoot !== 'large') return null;
+
+  const rest = normalized.slice(firstSlash + 1);
+  const lastSlash = rest.lastIndexOf('/');
+  if (lastSlash <= 0) return null;
+
+  const dirPath = rest.slice(0, lastSlash);
+  const fileName = rest.slice(lastSlash + 1);
+  const matched = fileName.match(/^(.*)-[0-9a-f]{8}(?:-anim)?\.webp$/i);
+  if (!matched) return null;
+
+  // 扩展名仍从原路径读取：变体统一是 .webp，无法据此还原 .gif / .jpg
+  const dotIndex = brokenPath.lastIndexOf('.');
+  if (dotIndex <= 0) return null;
+  const ext = brokenPath.slice(dotIndex).toLowerCase();
+  if (!IMAGE_EXTENSIONS.includes(ext)) return null;
+
+  return `${dirPath}/${matched[1]}${ext}`;
+};
+
+/**
  * 将 R2 清单解析为画廊图片数组（纯函数，两端共用）
  * @param data - /list 接口的 JSON
  */
 export const parseR2ListToImages = (data: R2ListResponse): GalleryImage[] =>
   (data.images || [])
     .filter(entry => isImageFile(entry.path))
-    .map(entry => {
+    .map((entry): GalleryImage | null => {
+      // 路径损坏时优先用 thumb/large 反推；两者都不可用时跳过该条，
+      // 宁可少一张图，也不能让乱码目录进入分类树。
+      const path = hasBrokenPathChars(entry.path)
+        ? recoverOriginalPath(entry.thumb ?? entry.animThumb ?? entry.large, entry.path)
+        : entry.path;
+
+      if (!path || hasBrokenPathChars(path)) {
+        console.warn('[Gallery] 清单条目路径损坏且无法修复，已跳过：', JSON.stringify(entry.path));
+        return null;
+      }
+      if (path !== entry.path) {
+        console.warn('[Gallery] 清单条目路径损坏，已按变体路径修复：', JSON.stringify(entry.path), '→', path);
+      }
+
       // 字符串截取替代 path.dirname / path.basename（同构约束）
-      const lastSlash = entry.path.lastIndexOf('/');
-      const dirPath = lastSlash > 0 ? entry.path.slice(0, lastSlash) : '';
-      const fileName = entry.path.slice(lastSlash + 1);
+      const lastSlash = path.lastIndexOf('/');
+      const dirPath = lastSlash > 0 ? path.slice(0, lastSlash) : '';
+      const fileName = path.slice(lastSlash + 1);
       const { mainCategory, subCategory } = mapPathToCategory(dirPath);
 
+      // thumb / animThumb / large 自身含损坏字符时直接忽略，交给卡片回退原图
+      const thumbPath = entry.thumb && !hasBrokenPathChars(entry.thumb) ? entry.thumb : undefined;
+      const animThumbPath =
+        entry.animThumb && !hasBrokenPathChars(entry.animThumb) ? entry.animThumb : undefined;
+      const largePath = entry.large && !hasBrokenPathChars(entry.large) ? entry.large : undefined;
+
       return {
-        id: generateImageId(entry.path),
+        id: generateImageId(path),
         // src 始终是原图：作为最终清晰度兜底
-        src: r2ImageUrl(entry.path),
-        // thumbnail 是缩略图（宽 640 WebP，约原图 1/20 体积）：画廊卡片用它，避免下载解码大图
-        // 清单未提供 thumb 时保持 undefined，卡片自动回退原图，老版本清单也不会报错
-        thumbnail: entry.thumb ? r2ImageUrl(entry.thumb) : undefined,
+        src: r2ImageUrl(path),
+        // thumbnail 是静态缩略图（宽 640 WebP，约原图 1/20 体积）：网格默认只渲染它，
+        // 避免上百张动图同时解码；缺失时卡片自动回退原图，老版本清单也不会报错
+        thumbnail: thumbPath ? r2ImageUrl(thumbPath) : undefined,
+        // 动图缩略图仅在悬停卡片或打开预览时加载，同一时刻最多一张在解码
+        thumbnailAnimated: animThumbPath ? r2ImageUrl(animThumbPath) : undefined,
         // large 是可选的中间尺寸（如 1280/1920 WebP）：灯箱优先用它，避免直接拉原图
-        large: entry.large ? r2ImageUrl(entry.large) : undefined,
-        fallbackSrc: jsDelivrFallbackUrl(entry.path),
+        large: largePath ? r2ImageUrl(largePath) : undefined,
+        fallbackSrc: jsDelivrFallbackUrl(path),
         alt: fileName.replace(/\.[^.]+$/, ''),
         source: ImageSource.Remote,
         category: mainCategory,
@@ -761,7 +842,8 @@ export const parseR2ListToImages = (data: R2ListResponse): GalleryImage[] =>
         createdAt: entry.lastModified || new Date().toISOString(),
         updatedAt: entry.lastModified || new Date().toISOString()
       };
-    });
+    })
+    .filter((image): image is GalleryImage => image !== null);
 
 /**
  * R2 清单请求超时时间（毫秒）
@@ -797,9 +879,18 @@ export const fetchR2Images = async (options?: {
   const timeoutId = setTimeout(() => controller.abort(), R2_MANIFEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${R2_IMAGE_BASE}/manifest.json`, {
+    // 构建期（服务端）必须绕过所有缓存层：清单在 Cloudflare 边缘有 2 分钟缓存，
+    // 若构建正好命中一份损坏/过期的清单，会被原样烧进静态页并持续发给所有访客。
+    // 用唯一查询参数换一个缓存 key，避免为了绕过缓存把静态导出页面变成动态渲染。
+    // 浏览器端仍走默认缓存，仅在用户手动刷新时绕过。
+    const cacheBusted = options?.forceRefresh === true || typeof window === 'undefined';
+    const manifestUrl = cacheBusted
+      ? `${R2_IMAGE_BASE}/manifest.json?t=${Date.now()}`
+      : `${R2_IMAGE_BASE}/manifest.json`;
+
+    const response = await fetch(manifestUrl, {
       headers: { Accept: 'application/json' },
-      cache: options?.forceRefresh ? 'no-cache' : 'default',
+      cache: options?.forceRefresh ? 'no-store' : 'default',
       signal: controller.signal
     });
     if (!response.ok) {

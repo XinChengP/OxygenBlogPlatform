@@ -306,7 +306,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                           </div>
                           <div className="absolute top-3 left-3 flex items-center gap-2">
                             {post.pinned && (
-                              <span className="bg-primary text-primary-foreground px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
+                              <span className="bg-primary text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}
@@ -335,7 +335,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                           </div>
                           <div className="absolute top-3 left-3">
                             {post.pinned && (
-                              <span className="bg-primary text-primary-foreground px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
+                              <span className="bg-primary text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}

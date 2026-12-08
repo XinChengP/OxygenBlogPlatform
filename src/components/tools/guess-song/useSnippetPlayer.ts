@@ -217,14 +217,16 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
       audioRef.current = audio;
       setStatus('loading');
 
-      // 片段要盖过背景音乐，先暂停侧边播放器；只恢复原本正在播放的状态
+      // 片段要盖过背景音乐，先暂停侧边播放器；只恢复原本正在播放的状态。
+      // 注意不能只在 isPlayingState() 为 true 时暂停：主播放器可能还在加载
+      // （playing 仍为 false），这时 pause() 会同时取消它 onload 后的自动播放，
+      // 否则主播放器稍后开声会和片段叠成双音轨。
       try {
-        if (
-          howlerPlayerManager.isPlayerInitialized() &&
-          howlerPlayerManager.isPlayingState()
-        ) {
+        if (howlerPlayerManager.isPlayerInitialized()) {
+          // 连续播放多个片段时，第一次记下的“原本在播”状态不能被后面的片段覆盖
+          resumeMusicRef.current =
+            resumeMusicRef.current || howlerPlayerManager.isPlayingState();
           howlerPlayerManager.pause();
-          resumeMusicRef.current = true;
         }
       } catch {
         // 忽略播放器状态异常
@@ -367,6 +369,21 @@ export function useSnippetPlayer(): UseSnippetPlayerResult {
     },
     [restoreBackgroundMusic, stopInternal]
   );
+
+  // 片段播放期间如果用户主动让主播放器开始播放（点歌、下一首、锁屏/耳机键等），
+  // 主播放器优先：立刻停掉片段，避免两路声音同时响。
+  useEffect(() => {
+    const handleGlobalPlay = () => {
+      if (audioRef.current) {
+        stopInternal(false);
+      }
+    };
+
+    howlerPlayerManager.addEventListener('play', handleGlobalPlay);
+    return () => {
+      howlerPlayerManager.removeEventListener('play', handleGlobalPlay);
+    };
+  }, [stopInternal]);
 
   // 离开页面时确保音频和定时器都释放；若暂停过侧边播放器则恢复
   useEffect(() => {

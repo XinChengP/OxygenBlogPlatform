@@ -42,29 +42,57 @@ const useIsomorphicLayoutEffect =
 /**
  * 生成图片列表签名，用于判断实时刷新回来的数据是否与当前展示完全一致
  *
- * 签名包含 id、宽高与是否带缩略图：清单新增缩略图或补上宽高时签名会变化，
- * 必须让状态更新生效；而只有轻微无关变化时则可安全跳过整树重渲染。
+ * 签名包含 id、宽高与缩略图地址：清单新增缩略图、补上宽高，或把动图缩略图
+ * 从动态版换成静态首帧（并新增 thumbnailAnimated）时，签名必须变化，
+ * 否则刷新会误判“数据没变”而沿用旧图源。
  */
 const buildImagesSignature = (images: GalleryImage[]): string =>
   images
-    .map(img => `${img.id}:${img.width ?? ''}x${img.height ?? ''}:${img.thumbnail ? 1 : 0}`)
+    .map(
+      img =>
+        `${img.id}:${img.width ?? ''}x${img.height ?? ''}:${img.thumbnail ?? ''}:${img.thumbnailAnimated ? 1 : 0}`
+    )
     .join('|');
+
+/**
+ * 判断图片数据是否含损坏字符（U+FFFD）
+ *
+ * 静态构建期若拉到了损坏的图库清单，字符会被写进首屏快照。
+ * 这类数据不能展示：分类名会出现“乱码”，图片地址也会指向 404。
+ */
+const hasBrokenImageText = (image: GalleryImage): boolean =>
+  image.category.includes('\uFFFD') ||
+  (image.subCategory?.includes('\uFFFD') ?? false) ||
+  image.alt.includes('\uFFFD') ||
+  image.id.includes('\uFFFD');
 
 // GalleryClient组件
 const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps) => {
   // 获取背景样式和容器样式
   const { containerStyle } = useBackgroundStyle('gallery');
 
+  // 首屏快照含损坏数据时先过滤掉，避免首帧渲染出“乱码分类”；
+  // 挂载后的自愈 effect 会重新拉取干净清单。
+  const initialHadBrokenData = initialImages.some(hasBrokenImageText);
+
   // 初始化画廊状态（分类筛选从 URL 恢复，便于分享与前进后退）
-  const [state, setState] = useState<GalleryState>({
-    images: initialImages,
-    categories: initialCategories as ImageCategoryTree[],
-    selectedCategory: null,
-    selectedSubCategory: null,
-    selectedImage: null,
-    isPreviewOpen: false,
-    isLoading: false,
-    error: null
+  const [state, setState] = useState<GalleryState>(() => {
+    const images = initialHadBrokenData
+      ? initialImages.filter(image => !hasBrokenImageText(image))
+      : initialImages;
+
+    return {
+      images,
+      categories: initialHadBrokenData
+        ? buildCategoryTree(images)
+        : (initialCategories as ImageCategoryTree[]),
+      selectedCategory: null,
+      selectedSubCategory: null,
+      selectedImage: null,
+      isPreviewOpen: false,
+      isLoading: false,
+      error: null
+    };
   });
 
   // 增量渲染：当前已渲染的行数与滚动加载哨兵
@@ -210,6 +238,18 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
       if (mountedRef.current) setIsRefreshing(false);
     }
   }, []);
+
+  // 首屏快照自愈：若构建期把损坏的清单（路径含 U+FFFD）写进了静态页，
+  // 挂载后自动重新拉一次图库清单，避免访客一直看到被过滤后的残缺数据。
+  // 仅在首屏数据异常时触发，正常访问不会产生额外请求。
+  const autoHealTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (autoHealTriggeredRef.current || !initialHadBrokenData) return;
+
+    autoHealTriggeredRef.current = true;
+    console.warn('[Gallery] 首屏数据包含损坏字符，自动刷新图库清单');
+    void refreshRemoteImages();
+  }, [initialHadBrokenData, refreshRemoteImages]);
 
   // 根据选中的分类和子分类过滤图片
   const filteredImages = useMemo(() => {

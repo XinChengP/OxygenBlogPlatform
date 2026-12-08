@@ -19,6 +19,9 @@ const ROW_HEIGHT = 56;
 /** 可视区域上下各多渲染几行，滚动时避免白屏 */
 const OVERSCAN = 5;
 
+/** 双击间隔阈值（毫秒），与系统常见的双击判定窗口保持一致 */
+const DOUBLE_CLICK_WINDOW = 350;
+
 interface FilteredSong {
   song: ProcessedAudioItem;
   /** 在原始播放列表中的索引 */
@@ -93,6 +96,15 @@ const PlaylistPanel = memo(forwardRef<PlaylistPanelHandle, PlaylistPanelProps>(
     const rafRef = useRef<number | null>(null);
     const initialScrollDoneRef = useRef(false);
     const pendingLocateRef = useRef(false);
+
+    /**
+     * 上一次有效点击（用于识别双击的第二下）
+     *
+     * 双击一行会触发两次 click：第一下切歌，第二下会命中“点击当前歌曲 = 播放/暂停”
+     * 的逻辑，导致刚点开的歌立刻被暂停，甚至让 Howler 叠出两条音轨（二重奏）。
+     * 这里忽略同一行的第二次快速点击，单击的响应速度不受影响。
+     */
+    const lastRowClickRef = useRef<{ index: number; at: number }>({ index: -1, at: 0 });
 
     const [query, setQuery] = useState('');
     const [scrollTop, setScrollTop] = useState(0);
@@ -239,6 +251,23 @@ const PlaylistPanel = memo(forwardRef<PlaylistPanelHandle, PlaylistPanelProps>(
       }
     }, [onSwitchSong]);
 
+    /**
+     * 行点击：同一次双击的第二次点击直接忽略
+     */
+    const handleRowClick = useCallback((index: number) => {
+      const now = Date.now();
+      const last = lastRowClickRef.current;
+
+      if (last.index === index && now - last.at <= DOUBLE_CLICK_WINDOW) {
+        // 双击的第二下：不再切歌 / 不再触发播放暂停
+        lastRowClickRef.current = { index: -1, at: 0 };
+        return;
+      }
+
+      lastRowClickRef.current = { index, at: now };
+      onSwitchSong(index);
+    }, [onSwitchSong]);
+
     const currentSong = expanded ? null : songs[currentIndex];
 
     return (
@@ -364,7 +393,7 @@ const PlaylistPanel = memo(forwardRef<PlaylistPanelHandle, PlaylistPanelProps>(
                         tabIndex={0}
                         aria-current={isCurrent ? 'true' : undefined}
                         aria-label={`播放 ${song.name} - ${song.artist}`}
-                        onClick={() => onSwitchSong(index)}
+                        onClick={() => handleRowClick(index)}
                         onKeyDown={(event) => handleRowKeyDown(event, index)}
                         className={`
                           absolute left-0 right-0 h-14 flex items-center gap-3 px-4 cursor-pointer transition-colors

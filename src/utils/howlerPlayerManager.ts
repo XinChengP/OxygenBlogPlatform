@@ -36,6 +36,15 @@ const MAX_PLAY_HISTORY_STACK = 100;
 const MEDIA_POSITION_UPDATE_INTERVAL_MS = 1000;
 
 /**
+ * 跨标签页播放协调频道
+ *
+ * 同一站点打开多个标签页时，每个标签页都有独立的管理器实例。
+ * 任一标签页开始出声就广播一次，其他标签页收到后暂停，
+ * 避免多个标签页同时播放（N 重奏）。
+ */
+const PLAY_SYNC_CHANNEL_NAME = 'music-player-play-sync';
+
+/**
  * 彩蛋歌曲（歌单中的实际歌名）
  *
  * 除单曲循环外（列表循环与随机模式）：
@@ -243,6 +252,24 @@ class HowlerPlayerManager {
   /** 是否正在播放 */
   private playing = false;
 
+  /**
+   * 是否已有一次播放请求尚未落地
+   *
+   * Howler 的 howl.play() 在播放请求未完成（加载中 / play() 的 Promise 未 resolve）
+   * 时再次被调用，会新建第二个 Sound 节点并同时发声，表现为同一首歌“二重奏”。
+   * 双击播放列表时第二下点击正好会命中这个窗口，因此用它做幂等保护。
+   */
+  private playRequested = false;
+
+  /**
+   * 本次加载是否仍期望在 onload 后自动播放
+   *
+   * loadSong 时按调用方传入的 autoPlay 设置；用户/外部在加载完成前调用 pause()
+   * 会把它清掉。否则「暂停」只是排进 Howler 的加载队列，onload 里的自动播放
+   * 仍会先出声，和正在播放的其他音频（如猜歌片段）叠成双音轨。
+   */
+  private autoPlayIntent = false;
+
   /** 是否正在加载音频 */
   private loading = false;
 
@@ -306,6 +333,9 @@ class HowlerPlayerManager {
   /** Media Session 是否已初始化 */
   private mediaSessionSetup = false;
 
+  /** 跨标签页播放协调频道（同一时刻只允许一个标签页出声） */
+  private playSyncChannel: BroadcastChannel | null = null;
+
   /** 上一次更新 Media Session 位置的时间戳 */
   private lastMediaPositionUpdate = 0;
 
@@ -315,6 +345,7 @@ class HowlerPlayerManager {
    */
   private constructor() {
     this.loadHistoryFromStorage();
+    this.setupPlaySyncChannel();
   }
 
   /**
@@ -326,6 +357,42 @@ class HowlerPlayerManager {
       HowlerPlayerManager.instance = new HowlerPlayerManager();
     }
     return HowlerPlayerManager.instance;
+  }
+
+  // ==================== 跨标签页播放协调 ====================
+
+  /**
+   * 建立跨标签页播放协调频道
+   *
+   * 收到其他标签页的“开始播放”广播后立刻暂停本标签页，
+   * 保证同一时刻只有一个标签页在出声。
+   */
+  private setupPlaySyncChannel() {
+    if (this.playSyncChannel) return;
+    if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+
+    try {
+      this.playSyncChannel = new BroadcastChannel(PLAY_SYNC_CHANNEL_NAME);
+      this.playSyncChannel.onmessage = (event: MessageEvent) => {
+        if (event.data?.type !== 'play') return;
+        // 加载中的自动播放也会被 pause() 取消，避免稍后叠音
+        this.pause();
+      };
+    } catch {
+      // 不支持 BroadcastChannel 的环境退化为各标签页独立播放
+      this.playSyncChannel = null;
+    }
+  }
+
+  /**
+   * 广播“本标签页开始播放”，让其他标签页让出声音
+   */
+  private broadcastPlayToOtherTabs() {
+    try {
+      this.playSyncChannel?.postMessage({ type: 'play' });
+    } catch {
+      // 频道已关闭时忽略
+    }
   }
 
   // ==================== 页面切换监听 ====================
@@ -513,6 +580,7 @@ class HowlerPlayerManager {
     this.duration = 0;
     this.loading = true;
     this.playing = false;
+    this.autoPlayIntent = autoPlay;
     this.syncPlaybackClass();
 
     // 彩蛋：除单曲循环外，播放《通草花》时把《花骨朵》移出本次播放队列
@@ -627,8 +695,10 @@ class HowlerPlayerManager {
         this.updateMediaSessionMetadata();
         this.updateMediaSessionPlaybackState();
 
-        // 在 onload 回调内部直接播放，确保即使 load 事件同步触发也能生效
-        if (autoPlay) {
+        // 在 onload 回调内部直接播放，确保即使 load 事件同步触发也能生效。
+        // autoPlayIntent 在加载期间被 pause() 清掉时（如猜歌片段接管播放），
+        // 这里不再自动出声，避免和片段叠音。
+        if (autoPlay && this.autoPlayIntent) {
           this.startPlayback(false);
         }
       },
@@ -641,6 +711,9 @@ class HowlerPlayerManager {
       onplay: () => {
         this.playing = true;
         this.loading = false;
+        this.playRequested = false;
+        // 让同一站点的其他标签页暂停，避免多标签同时出声
+        this.broadcastPlayToOtherTabs();
         this.consecutiveFailures = 0;
         this.clearFailureSkip();
         this.emitEvent('play');
@@ -652,6 +725,7 @@ class HowlerPlayerManager {
       },
       onpause: () => {
         this.playing = false;
+        this.playRequested = false;
         this.captureCurrentTime();
         this.stopProgressLoop();
         this.emitEvent('pause');
@@ -662,6 +736,7 @@ class HowlerPlayerManager {
       },
       onend: () => {
         this.playing = false;
+        this.playRequested = false;
         if (this.duration > 0 && isFinite(this.duration)) {
           this.currentTime = this.duration;
         } else {
@@ -677,6 +752,7 @@ class HowlerPlayerManager {
       },
       onstop: () => {
         this.playing = false;
+        this.playRequested = false;
         this.captureCurrentTime();
         this.stopProgressLoop();
         this.emitEvent('pause');
@@ -701,6 +777,8 @@ class HowlerPlayerManager {
   private destroyCurrentHowl() {
     this.stopProgressLoop();
     this.clearFailureSkip();
+    this.playRequested = false;
+    this.autoPlayIntent = false;
     if (this.howl) {
       // 先移除所有事件监听，避免 unload/stop 触发 onpause/onstop 覆盖新状态
       this.howl.off();
@@ -739,16 +817,35 @@ class HowlerPlayerManager {
     if (fromUser) {
       this.userInitiated = true;
     }
-    this.howl.play();
+
+    // 幂等保护：已经播放中，或上一次播放请求还在途（加载中、play() 的 Promise
+    // 尚未 resolve），就不要再调用 howl.play()。
+    // Howler 每次无参 play() 都会新开一个 Sound 节点，重复调用会让同一首歌
+    // 两条音轨叠加（双击播放列表时第二下点击会命中这个窗口）。
+    if (this.playRequested || this.playing || this.howl.playing()) {
+      return;
+    }
+
+    this.playRequested = true;
+    const soundId = this.howl.play();
+    if (soundId === null) {
+      // Howler 没有可播放的 Sound（极少数异常状态），别让标记卡住后续播放
+      this.playRequested = false;
+    }
   }
 
   /**
    * 暂停播放
    */
   pause() {
+    // 加载期间被暂停时，取消 onload 后的自动播放，避免音频稍后突然出声
+    this.autoPlayIntent = false;
     if (this.howl) {
       this.howl.pause();
     }
+    // 暂停后允许下一次 play() 继续触发；否则在 play() 的 Promise resolve 前
+    // 用户快速点暂停再点播放会被幂等保护挡住。
+    this.playRequested = false;
   }
 
   /**
@@ -1881,6 +1978,7 @@ class HowlerPlayerManager {
   private handleLoadError(error: unknown) {
     this.loading = false;
     this.playing = false;
+    this.playRequested = false;
     this.stopProgressLoop();
     this.syncPlaybackClass();
     this.updateMediaSessionPlaybackState();
@@ -1903,6 +2001,7 @@ class HowlerPlayerManager {
    */
   private handlePlayError(error: unknown) {
     this.playing = false;
+    this.playRequested = false;
     this.stopProgressLoop();
     this.syncPlaybackClass();
     this.updateMediaSessionPlaybackState();
@@ -2039,6 +2138,12 @@ class HowlerPlayerManager {
     // 清理页面事件与 Media Session
     this.teardownPageTransitionListeners();
     this.clearMediaSession();
+
+    // 关闭跨标签页协调频道
+    if (this.playSyncChannel) {
+      this.playSyncChannel.close();
+      this.playSyncChannel = null;
+    }
 
     // 清理事件监听器
     this.eventListeners.clear();

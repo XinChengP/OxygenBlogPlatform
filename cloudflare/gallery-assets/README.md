@@ -132,14 +132,15 @@ Workers 免费档每个 Worker 版本最多 20,000 个文件。拆分后（2026-
 
 ## 画廊侧约定
 
-- 清单接口：`GET /manifest.json` → `{ generatedAt, count, images: [{ path, size, width, height, hash, thumb, large?, animated? }] }`
-  - `thumb` 为缩略图相对路径（如 `thumbs/LTYpicture/xx/001-<hash>.webp`），缺失时前端自动回退原图
-  - 多帧源（GIF/APNG/动态 WebP）的 `thumb` 是**动态 WebP**，文件名带 `-anim`（如 `001-<hash>-anim.webp`），网格里保留动画
+- 清单接口：`GET /manifest.json` → `{ generatedAt, count, images: [{ path, size, width, height, hash, thumb, animThumb?, large?, animated? }] }`
+  - `thumb` 为**静态首帧**缩略图相对路径（如 `thumbs/LTYpicture/xx/001-<hash>.webp`），网格默认只加载它，缺失时前端自动回退原图
+  - 多帧源（GIF/APNG/动态 WebP）额外生成 `animThumb` **动态 WebP**（如 `001-<hash>-anim.webp`），
+    仅在鼠标悬停卡片或打开灯箱时按需加载，避免网格里几十上百张动图同时解码掉帧
   - `large` 为可选高清预览图（如 `large/LTYpicture/xx/001-<hash>.webp`），灯箱优先使用；缺失时回退原图
   - 动图源不生成 `large`，灯箱直接回退原始 GIF/APNG，避免再生成一份体积不可控的动态大图；`animated: true` 便于排查
   - **变体文件名包含源图内容哈希**：图库管理器重排/去重导致同一序号换图时，thumb/large 会自动换 URL，
     不会出现“网格还是旧图、灯箱已是新图”的错位，也不会命中 7 天 CDN 缓存
-  - 动图缩略图使用独立文件名，旧的静态首帧缩略图会被构建脚本作为孤儿清理
+  - 静态首帧与动态预览各自独立命名（`-<hash>.webp` / `-<hash>-anim.webp`），由构建脚本统一清理孤儿文件
 - 图片 URL：`GET /{path}`，path 同 GitHub 仓库相对路径（`LTYpicture/...`）
 - 缩略图 URL：`GET /{thumb}`
 - 高清预览图 URL：`GET /{large}`

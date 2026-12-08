@@ -123,9 +123,10 @@
   
   /* 主题色变量 - 默认使用blue主题 (转换为hex以支持Framer Motion动画) */
   --color-primary: #66ccff;
-  /* 天依蓝亮度很高，近乎白色的前景色压在上面对比度只有 1.7:1。
-     按钮/徽章统一改用深色前景，小字号也能看清。 */
-  --color-primary-foreground: #0f172a;
+  /* 按设计需求，所有蓝底元素（分类、置顶、按钮等）统一使用白色前景。
+     注意：天依蓝 #66ccff 上白字对比度约 1.7:1，小字号会偏淡；
+     若需要更清晰，优先加深底色，而不是改回深色文字。 */
+  --color-primary-foreground: #ffffff;
   /* 正文里的天依蓝文字（标签、链接、计数）：亮色模式用同色相深蓝，
      保证白底/浅蓝底上达到 4.5:1；暗色模式回落到天依蓝本身。 */
   --primary-strong: #0b6fa8;
@@ -211,7 +212,8 @@
   --color-primary: #66ccff;
   /* 深色背景上天依蓝本身对比度充足，正文蓝字不再压深 */
   --primary-strong: #66ccff;
-  --color-primary-foreground: #0f172a;
+  /* 深色模式同样使用白字，与亮色模式的蓝底元素保持一致 */
+  --color-primary-foreground: #ffffff;
   --color-secondary: #3388dd;
   --color-accent: #33aadd;
   --color-accent-foreground: #f0f9ff;

@@ -107,8 +107,9 @@ function ToolCard({ tool, index }: ToolCardProps) {
      外链统一加 rel="noopener noreferrer" 防止标签页劫持；
      外部链接不加 data-skip-external-guard，保持全站外链守卫统一拦截提醒 */
   const renderActionButtons = () => {
-    // 所有按钮统一使用同一套天依蓝样式，视觉保持一致
-    const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary-strong"
+    // 所有按钮统一使用同一套天依蓝样式，视觉保持一致；
+    // 文字直接用主题色 text-primary（亮色模式下也是天依蓝本身），不再压深
+    const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary"
       + " hover:bg-primary/20 hover:border-primary/70 transition-colors duration-200"
       + " flex items-center justify-center gap-2";
 

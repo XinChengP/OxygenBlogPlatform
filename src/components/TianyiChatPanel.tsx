@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Loader2, Send, X } from 'lucide-react';
 
 import live2dMessageManager from '@/utils/live2dMessageManager';
+import { getAssetPath } from '@/utils/assetUtils';
+import { EasterEggMessages } from '@/setting/live2dMessages';
 
 interface ChatSource {
   title: string;
@@ -24,6 +26,46 @@ interface ChatMessage {
 
 /** 预设问题 chips：面板还没提问时展示，点一下直接发送（降低「不知道问什么」的门槛） */
 const PRESET_QUESTIONS = ['有哪些洛天依相关的文章？', '博客有哪些小工具？', '最近更新了什么？'];
+
+/**
+ * 蔡徐坤梗彩蛋
+ *
+ * 关键词都按「去空白 + 去标点/符号 + 小写」后的形式书写，
+ * 这样「鸡 你 太 美」「你干嘛～哎哟」「只因你太美」等写法都能命中。
+ */
+const KUN_MEME_KEYWORDS = [
+  '鸡你太美',
+  '雞你太美',
+  '只因你太美',
+  '厉不厉害你鸡哥',
+  '你鸡哥',
+  '鸡哥',
+  '你干嘛哎哟',
+  '哎哟你干嘛',
+  '小黑子',
+  '露出鸡脚',
+  '唱跳rap篮球',
+  '练习时长两年半',
+  '中分头背带裤',
+  '蔡徐坤',
+  '坤坤',
+  'ikun',
+  'i坤',
+];
+
+/** 彩蛋音效（public/Soundeffects/Jinitaimei.wav） */
+const KUN_MEME_SOUND = '/Soundeffects/Jinitaimei.wav';
+
+/** 去除空白、标点与符号，统一大小写后再做关键词匹配 */
+function normalizeForMemeMatch(text: string): string {
+  return text.toLowerCase().replace(/[\s\p{P}\p{S}\u200b-\u200f\ufeff]/gu, '');
+}
+
+/** 判断输入是否包含蔡徐坤梗 */
+function isKunMeme(text: string): boolean {
+  const normalized = normalizeForMemeMatch(text);
+  return KUN_MEME_KEYWORDS.some((keyword) => normalized.includes(keyword));
+}
 
 /** 来源类型的图标与标签 */
 const SOURCE_TYPE_META: Record<string, { icon: string; label: string }> = {
@@ -94,6 +136,41 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   // 消息自增 id 发号器（ref 不触发重渲染）
   const nextId = useRef(1);
+  // 彩蛋音效元素：懒创建，重复触发时从头播放
+  const kunAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  /** 播放蔡徐坤梗彩蛋音效（不影响 AI 请求链路） */
+  const playKunMemeSound = useCallback(() => {
+    try {
+      let audio = kunAudioRef.current;
+      if (!audio) {
+        audio = new Audio(getAssetPath(KUN_MEME_SOUND));
+        audio.preload = 'auto';
+        audio.volume = 0.9;
+        kunAudioRef.current = audio;
+      }
+      // 连续触发时从头播放，而不是排队等待上一次播完
+      audio.currentTime = 0;
+      void audio.play().catch(() => {
+        // 浏览器拦截或解码失败时静默处理，不影响聊天
+      });
+    } catch {
+      // 创建 Audio 失败时忽略
+    }
+  }, []);
+
+  // 卸载时释放彩蛋音效
+  useEffect(() => {
+    return () => {
+      const audio = kunAudioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        kunAudioRef.current = null;
+      }
+    };
+  }, []);
 
   // 新消息自动滚到底部
   useEffect(() => {
@@ -102,7 +179,27 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
 
   /** 发送指定问题（输入框与预设问题 chips 共用同一条链路） */
   const ask = useCallback(async (question: string) => {
-    if (!question || loading) return;
+    if (!question) return;
+
+    // 蔡徐坤梗彩蛋：本地播放音效并直接用彩蛋文案回复，不调用 AI、不消耗额度
+    // （放在 loading / 去重判断之前，AI 正在思考时也能触发）
+    if (isKunMeme(question)) {
+      playKunMemeSound();
+
+      // 只把彩蛋文案作为面板里的天依回复，不再额外推 Live2D 彩蛋气泡
+      const { messages: memeReplies } = EasterEggMessages.KUN_MEME;
+      const reply = memeReplies[Math.floor(Math.random() * memeReplies.length)];
+
+      setInput('');
+      setMessages((prev) => [
+        ...prev,
+        { id: nextId.current++, role: 'user', text: question },
+        { id: nextId.current++, role: 'tianyi', text: reply, sources: [] },
+      ]);
+      return;
+    }
+
+    if (loading) return;
     // 重复提问去重：同一条问题在当前会话里已问过时不再发请求，
     // 天依提示一句即可（避免重复占位与重复计费）
     const asked = messages.some((m) => m.role === 'user' && m.text === question);
@@ -186,7 +283,7 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [loading, messages]);
+  }, [loading, messages, playKunMemeSound]);
 
   /** 输入框发送：取当前输入内容交给 ask */
   const send = useCallback(() => {
