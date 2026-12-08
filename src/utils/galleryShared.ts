@@ -889,7 +889,12 @@ export const fetchR2Images = async (options?: {
       : `${R2_IMAGE_BASE}/manifest.json`;
 
     const response = await fetch(manifestUrl, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        // Cloudflare 的边缘缓存不把查询串算进 key（实测 ?t= 仍命中旧清单），
+        // 构建期/手动刷新必须显式带 no-cache 请求头，才能拿到部署后的新清单。
+        ...(cacheBusted ? { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } : {})
+      },
       cache: options?.forceRefresh ? 'no-store' : 'default',
       signal: controller.signal
     });
