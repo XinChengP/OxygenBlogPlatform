@@ -150,13 +150,13 @@
         scroll-behavior: smooth;
       }
       
-      /* 减少运动偏好的用户设置 */
+      /* 减少运动偏好的用户设置（Electron 桌面端例外，保留完整过渡） */
       @media (prefers-reduced-motion: reduce) {
-        html {
+        html:not(.electron) {
           scroll-behavior: auto;
         }
         
-        html.page-transitioning {
+        html:not(.electron).page-transitioning {
           transition: none;
         }
       }

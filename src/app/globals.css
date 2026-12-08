@@ -196,7 +196,7 @@
      不用纯黑——纯黑在亮色天空下会显脏，改用与天依蓝同色相（H≈210）的深蓝，
      与背景插画、首页标题的深蓝投影保持同一色系。
      只在页脚下方 50% 高度内生效，上半部分完全透明，不压暗小鱼的活动空间 */
-  --footer-scrim: rgba(12, 42, 77, 0.55);
+  --footer-scrim: rgba(16, 58, 118, 0.62);
 }
 
 .dark {
@@ -268,9 +268,9 @@
   --glass-shadow: 0 3px 15px 2px rgba(0, 0, 0, 0.25);
 
   /* 页脚渐变遮罩（暗色）：背景已被暗色遮罩压过一层，
-     这里换成更深的蓝黑并略降透明度，避免页脚变成死黑一块；
+     这里用明确的深蓝色兜底，避免页脚底部发黑；
      同样只覆盖下方 50% 高度 */
-  --footer-scrim: rgba(4, 14, 28, 0.62);
+  --footer-scrim: rgba(24, 62, 120, 0.68);
 }
 
 /* ============================================
@@ -719,21 +719,26 @@ html {
 /**
  * 减少动画偏好支持
  * 尊重用户的减少动画设置
+ *
+ * Electron 桌面端排除在外：preload.js 会给 <html> 加 .electron，
+ * 这里统一用 html:not(.electron) 收窄作用域，让桌面端始终播放完整动效。
+ * 注意不能用 animation: revert 去“反向覆盖”——revert 会回滚到浏览器
+ * 默认值（none），等于把全站动画和过渡全部关掉。
  */
 @media (prefers-reduced-motion: reduce) {
-  .theme-transitioning,
-  .theme-transitioning *,
-  html,
-  html *,
-  html *::before,
-  html *::after {
+  html:not(.electron).theme-transitioning,
+  html:not(.electron).theme-transitioning *,
+  html:not(.electron),
+  html:not(.electron) *,
+  html:not(.electron) *::before,
+  html:not(.electron) *::after {
     transition: none !important;
     animation: none !important;
   }
   
-  .dark .dark-mode-image-filter img,
-  .dark img.dark-mode-filter,
-  .dark .dark-mode-content-filter {
+  html:not(.electron) .dark .dark-mode-image-filter img,
+  html:not(.electron) .dark img.dark-mode-filter,
+  html:not(.electron) .dark .dark-mode-content-filter {
     transition: none !important;
   }
 }
@@ -857,8 +862,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-reveal > *,
-  .hero-reveal::after {
+  html:not(.electron) .hero-reveal > *,
+  html:not(.electron) .hero-reveal::after {
     animation: none;
   }
 }
@@ -910,10 +915,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-dropdown-in,
-  .nav-pop-in,
-  .guard-backdrop-in,
-  .guard-dialog-in {
+  html:not(.electron) .nav-dropdown-in,
+  html:not(.electron) .nav-pop-in,
+  html:not(.electron) .guard-backdrop-in,
+  html:not(.electron) .guard-dialog-in {
     animation: none;
   }
 }
@@ -1079,7 +1084,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-fx {
+  html:not(.electron) .home-fx {
     transition: none;
   }
 }
@@ -1205,45 +1210,14 @@ body {
   color: #999 !important;
 }
 
-/* ==================== Electron 桌面端覆盖 ==================== */
 /**
- * Electron 会继承 Windows 的「关闭所有不必要的动画」系统设置，
- * 导致 prefers-reduced-motion: reduce 媒体查询在桌面端命中，
- * 全站动画被 CSS 层面的 @media 规则强制禁用。
+ * Electron 桌面端不做全局 animation/transition 覆盖。
  *
- * preload.js 在 DOMContentLoaded 时给 <html> 加 .electron 类，
- * 以下规则专门对 Electron 环境生效，让桌面端始终播放完整动效。
+ * 曾经尝试用 `html.electron * { animation: revert !important }` 反向覆盖
+ * 减少动效规则，但 revert 会回滚到浏览器默认值（none），结果是桌面端
+ * 所有 CSS 动画和过渡都被关掉。现在改为在各处 prefers-reduced-motion
+ * 媒体查询里用 html:not(.electron) 收窄作用域，见文件上方的对应规则。
  */
-
-/* 覆盖全局 transition/animation 禁用 */
-html.electron.theme-transitioning,
-html.electron.theme-transitioning *,
-html.electron,
-html.electron *,
-html.electron *::before,
-html.electron *::after {
-  transition: revert !important;
-  animation: revert !important;
-}
-
-/* 覆盖 hero 入场动画禁用 */
-html.electron .hero-reveal > *,
-html.electron .hero-reveal::after {
-  animation: revert;
-}
-
-/* 覆盖导航下拉、外链守卫动画禁用 */
-html.electron .nav-dropdown-in,
-html.electron .nav-pop-in,
-html.electron .guard-backdrop-in,
-html.electron .guard-dialog-in {
-  animation: revert;
-}
-
-/* 覆盖首页特效 transition 禁用 */
-html.electron .home-fx {
-  transition: revert;
-}
 
 .leaflet-popup-close-button:hover {
   color: #333 !important;

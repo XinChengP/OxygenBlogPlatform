@@ -10,10 +10,13 @@ import {
   Fish,
   Globe,
   Image as ImageIcon,
+  Map as MapIcon,
   MessagesSquare,
   Music,
   Palette,
   PersonStanding,
+  QrCode,
+  Search,
   ShieldCheck,
   Sigma,
   Sparkles,
@@ -90,6 +93,7 @@ export type BrandIconName = keyof typeof BRAND_ICON_PATHS;
  */
 const ICON_FIELD_BRANDS: Record<string, BrandIconName> = {
   nextjs: 'nextdotjs',
+  react: 'react',
   tailwind: 'tailwindcss',
   typescript: 'typescript',
   framer: 'framer',
@@ -115,6 +119,9 @@ const ICON_FIELD_LUCIDE: Record<string, React.ComponentType<{ className?: string
   shield: ShieldCheck,     // DOMPurify 安全
   typography: Type,        // Tailwind Typography
   image: ImageIcon,        // 图片灯箱
+  map: MapIcon,            // Leaflet 地图
+  qrcode: QrCode,          // qrcode.react 二维码
+  search: Search,          // Fuse.js 站内搜索
   fish: Fish               // 页脚小鱼
 };
 
@@ -130,8 +137,7 @@ const CATEGORY_LUCIDE: Record<RelatedLinkCategory, React.ComponentType<{ classNa
   tool: Wrench,
   ui: Palette,
   tutorial: BookOpen,
-  project: Code2,
-  fish: Fish
+  project: Code2
 };
 
 /**

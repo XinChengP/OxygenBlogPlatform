@@ -692,7 +692,7 @@ export const friendsLinks: FriendLink[] = [
 ];
 
 // 相关链接分类定义
-export type RelatedLinkCategory = 'framework' | 'tool' | 'ui' | 'tutorial' | 'project' | 'fish';
+export type RelatedLinkCategory = 'framework' | 'tool' | 'ui' | 'tutorial' | 'project';
 
 // 分类显示名称映射
 export const categoryLabels: Record<RelatedLinkCategory, string> = {
@@ -700,8 +700,7 @@ export const categoryLabels: Record<RelatedLinkCategory, string> = {
   tool: '开发工具',
   ui: 'UI组件',
   tutorial: '教程资源',
-  project: '项目源码',
-  fish: '摸鱼教程'
+  project: '项目源码'
 };
 
 // 分类颜色映射
@@ -710,8 +709,7 @@ export const categoryColors: Record<RelatedLinkCategory, string> = {
   tool: '#10b981',      // 绿色
   ui: '#8b5cf6',        // 紫色
   tutorial: '#f59e0b',  // 橙色
-  project: '#ec4899',   // 粉色
-  fish: '#06b6d4'       // 青色（水/鱼主题）
+  project: '#ec4899'    // 粉色
 };
 
 // 相关链接配置
@@ -728,7 +726,7 @@ export const relatedLinks: RelatedLink[] = [
   {
     name: "博客模版",
     url: "https://github.com/seasalt-haiyan/OxygenBlogPlatform",
-    description: "本博客使用的模版，基于Next.js构建的洛天依主题博客",
+    description: "本站最初基于此开源模板搭建，Next.js 驱动的洛天依主题博客",
     category: 'project',
     icon: "template",
     tags: ['Next.js', 'React', '博客']
@@ -740,6 +738,14 @@ export const relatedLinks: RelatedLink[] = [
     category: 'framework',
     icon: "nextjs",
     tags: ['React', 'SSR', '前端']
+  },
+  {
+    name: "React",
+    url: "https://react.dev/",
+    description: "构建用户界面的 JavaScript 库，本站组件与交互的基础",
+    category: 'framework',
+    icon: "react",
+    tags: ['UI', '组件', 'JavaScript']
   },
   {
     name: "Live2D",
@@ -784,7 +790,7 @@ export const relatedLinks: RelatedLink[] = [
   {
     name: "3D红灯笼",
     url: "https://blog.ybyq.wang/archives/1681.html",
-    description: "为博客添加春节3D灯笼效果的教程",
+    description: "Typecho 博客的春节 3D 红灯笼教程，实现思路可迁移到其他站点",
     category: 'tutorial',
     icon: "globe",
     tags: ['3D', '春节', '特效']
@@ -854,12 +860,44 @@ export const relatedLinks: RelatedLink[] = [
     tags: ['图表', '数据可视化', 'React']
   },
   {
+    name: "Leaflet",
+    url: "https://github.com/Leaflet/Leaflet",
+    description: "轻量开源地图库，关于页旅行足迹地图（react-leaflet）的底层引擎",
+    category: 'ui',
+    icon: "map",
+    tags: ['地图', '开源', '可视化']
+  },
+  {
+    name: "qrcode.react",
+    url: "https://github.com/zpao/qrcode.react",
+    description: "React 二维码生成组件，文章分享面板的二维码来源",
+    category: 'ui',
+    icon: "qrcode",
+    tags: ['二维码', 'React', '分享']
+  },
+  {
     name: "react-markdown",
     url: "https://github.com/remarkjs/react-markdown",
     description: "React Markdown渲染组件，博客文章展示",
     category: 'tool',
     icon: "markdown",
     tags: ['Markdown', 'React', '渲染']
+  },
+  {
+    name: "marked",
+    url: "https://marked.js.org/",
+    description: "轻量 Markdown 解析器，站内 Markdown 工具与 RSS 输出使用",
+    category: 'tool',
+    icon: "markdown",
+    tags: ['Markdown', '解析', '轻量']
+  },
+  {
+    name: "Fuse.js",
+    url: "https://fusejs.io/",
+    description: "轻量模糊搜索库，站内搜索（Ctrl/Cmd+K）的检索核心",
+    category: 'tool',
+    icon: "search",
+    tags: ['搜索', '模糊匹配', '前端']
   },
   {
     name: "gray-matter",

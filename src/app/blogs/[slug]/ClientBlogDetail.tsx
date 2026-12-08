@@ -30,6 +30,7 @@ import { Live2DMessageHelper } from '../../../utils/live2dMessageManager';
 import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW } from '../../../utils/motion';
 import { trackArticleView } from '../../../components/Analytics';
 import { copyToClipboard } from '@/utils/clipboard';
+import { isElectron } from '@/utils/isElectron';
 import { BlogArticleProvider } from '../../../components/blogs/BlogArticleContext';
 import BlogSharePanel from '../../../components/blogs/BlogSharePanel';
 import RelatedPosts from '../../../components/blogs/RelatedPosts';
@@ -561,7 +562,8 @@ export default function ClientBlogDetail({
   const jumpToReadingProgress = useCallback((percent: number) => {
     const docHeight = document.documentElement.scrollHeight - window.innerHeight;
     const top = Math.round((docHeight * percent) / 100);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Electron 桌面端跳过系统「减少动态效果」门控，保留平滑滚动
+    const reduceMotion = !isElectron() && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const startY = window.scrollY;
 
     window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });

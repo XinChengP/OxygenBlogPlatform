@@ -3957,6 +3957,28 @@
         }
       ]
     },
+    "/Momentsabout/6000dashou_1796744964098.png": {
+      "hash": "913325e9",
+      "width": 1740,
+      "height": 1299,
+      "variants": [
+        {
+          "width": 640,
+          "height": 478,
+          "path": "/_responsive/Momentsabout/6000dashou_1796744964098-640-913325e9.webp"
+        },
+        {
+          "width": 1280,
+          "height": 956,
+          "path": "/_responsive/Momentsabout/6000dashou_1796744964098-1280-913325e9.webp"
+        },
+        {
+          "width": 1740,
+          "height": 1299,
+          "path": "/_responsive/Momentsabout/6000dashou_1796744964098-1740-913325e9.webp"
+        }
+      ]
+    },
     "/Momentsabout/74b84d4b4ec7899c2bc0b1497307010d5f97fb7c_1780851132387.jpg": {
       "hash": "74b84d4b",
       "width": 1919,

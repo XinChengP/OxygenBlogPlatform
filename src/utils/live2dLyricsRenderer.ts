@@ -154,8 +154,7 @@ class Live2DLyricsRenderer {
         line-height: 1.4;
         word-wrap: break-word;
         overflow: hidden;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        /* 不使用毛玻璃：半透明底色已经足够区分气泡与背景，避免 backdrop-filter 的持续模糊开销 */
         /* 初始状态为隐藏，交给 renderBubble 控制显示 */
         opacity: 0;
         display: none;

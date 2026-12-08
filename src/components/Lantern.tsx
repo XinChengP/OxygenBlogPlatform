@@ -387,8 +387,8 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
         .deng-box4 { right: 10px; }
       }
 
-      /* 移动端与减少动态效果：停掉持续 3D/模糊动画，降低 GPU 与电量消耗 */
-      @media (max-width: 768px), (prefers-reduced-motion: reduce) {
+      /* 移动端：停掉持续 3D/模糊动画，降低 GPU 与电量消耗 */
+      @media (max-width: 768px) {
         .lantern-3d,
         .lantern-body,
         .tassel-total,
@@ -396,6 +396,20 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
           animation: none !important;
         }
         .lantern-light {
+          filter: blur(8px);
+          opacity: 0.45;
+        }
+      }
+
+      /* 减少动态效果：同上，但 Electron 桌面端例外，始终播放完整灯笼动画 */
+      @media (prefers-reduced-motion: reduce) {
+        html:not(.electron) .lantern-3d,
+        html:not(.electron) .lantern-body,
+        html:not(.electron) .tassel-total,
+        html:not(.electron) .lantern-light {
+          animation: none !important;
+        }
+        html:not(.electron) .lantern-light {
           filter: blur(8px);
           opacity: 0.45;
         }

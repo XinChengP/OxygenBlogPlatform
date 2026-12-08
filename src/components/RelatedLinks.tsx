@@ -13,8 +13,7 @@ import {
   Wrench,
   Palette,
   BookOpen,
-  FolderGit2,
-  Fish
+  FolderGit2
 } from 'lucide-react';
 import {
   relatedLinks,
@@ -37,8 +36,7 @@ const CATEGORY_ICON_COMPONENTS: Record<
   tool: Wrench,
   ui: Palette,
   tutorial: BookOpen,
-  project: FolderGit2,
-  fish: Fish
+  project: FolderGit2
 };
 
 /** 分组锚点 section 的 DOM id */

@@ -310,7 +310,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}
-                            <span className="bg-primary/95 text-primary-foreground px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg">{post.category}</span>
+                            <span className="bg-primary/95 text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg">{post.category}</span>
                           </div>
                           <div className="absolute top-3 right-3 flex items-center gap-1.5">
                             {/* 浏览量角标：互动接口可用且已返回数据时才出现 */}
