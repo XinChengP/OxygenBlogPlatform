@@ -13,10 +13,14 @@ import { isElectron } from '@/utils/isElectron';
  *
  * 门控策略（避免无意义下载）：
  * - 首页 / 404 / 后台不加载；
- * - 触屏设备（pointer: coarse）、省流量模式、减少动态效果时不加载；
+ * - 触屏设备（pointer: coarse）、省流量模式时不加载；
  * - 其余页面在空闲时段（requestIdleCallback）才加载模型代码，
  *   不和首屏内容抢带宽与主线程。
  * - 一旦加载过就保持挂载，路由切到首页时只隐藏，避免反复初始化模型。
+ *
+ * 注意：「减少动态效果」（prefers-reduced-motion）不再作为门控——
+ * Windows 关闭动画效果时浏览器普遍上报该信号，用它拦下载会让看板娘
+ * 整站消失。改为照常加载、只关掉附加动效，见 utils/live2dReducedMotion.ts。
  */
 const Live2DController = dynamic(() => import('./Live2DController'), {
     ssr: false,
@@ -42,14 +46,10 @@ export default function Live2DDynamicLoader() {
         if (mountedRef.current || isHiddenRoute) return;
         if (typeof window === 'undefined') return;
 
-        // Electron 桌面端跳过省流量、触屏、减少动态效果这些移动端/浏览器端门控
+        // Electron 桌面端跳过省流量、触屏这些移动端/浏览器端门控
         if (!isElectron()) {
             // 触屏设备上组件本身也会隐藏，直接在下载前跳过
             if (window.matchMedia('(pointer: coarse)').matches) return;
-            // 系统设置了「减少动态效果」时不加载，避免喧宾夺主
-            // 注意：Electron 会继承 Windows 的「关闭所有不必要的动画」
-            // 设置，导致这条检查误判，所以桌面端直接跳过
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
             const navigatorWithHints = navigator as Navigator & {
                 connection?: { saveData?: boolean };

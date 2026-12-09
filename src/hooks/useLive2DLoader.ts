@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { getAssetPath, getBasePath } from '../utils/assetUtils';
+import { applyReducedMotionToLive2D } from '../utils/live2dReducedMotion';
 import {
   loadScriptWithRetry,
   loadWithRetry,
@@ -164,6 +165,10 @@ export function useLive2DLoader({
       setLoadProgress(80);
 
       // 步骤 5：调用 loadlive2d 加载模型
+      // 此前置补丁：系统开启「减少动态效果」时屏蔽模型自发的空闲动作。
+      // 必须在 live2d.js 执行之后、loadlive2d 之前装上；幂等，重复加载不会叠补丁。
+      applyReducedMotionToLive2D();
+
       const modelPath = getAssetPath('/luotianyi-live2d-master/live2d/model/tianyi/model.json');
 
       // 修复：删除原先 5 秒无条件 resolve 的逻辑，
