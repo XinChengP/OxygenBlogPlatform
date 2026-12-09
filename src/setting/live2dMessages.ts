@@ -1,7 +1,9 @@
+import { getLunar } from 'chinese-lunar-calendar';
+
 /**
  * Live2D 消息配置文件
  * 包含所有普通消息的配置，彩蛋消息保留在原系统中
- * 
+ *
  * 消息类型说明：
  * - WELCOME: 欢迎消息（页面加载、欢迎回来等）
  * - INTERACTION: 互动消息（鼠标悬停、点击等）
@@ -573,16 +575,6 @@ export const HolidayMessages = {
       duration: MessageDuration.NORMAL,
       priority: MessagePriority.HIGH
     },
-    '7-7': {
-      messages: ['七夕节快乐！牛郎织女今天相会呢～', '中国的情人节，真浪漫～'],
-      duration: MessageDuration.NORMAL,
-      priority: MessagePriority.HIGH
-    },
-    '8-15': {
-      messages: ['中秋节快乐！天依想吃月饼～', '月圆人团圆，真美好呢～'],
-      duration: MessageDuration.NORMAL,
-      priority: MessagePriority.HIGH
-    },
     '10-1': {
       messages: ['国庆节快乐！天依为祖国歌唱～', '祖国生日快乐！'],
       duration: MessageDuration.NORMAL,
@@ -607,6 +599,25 @@ export const HolidayMessages = {
       duration: MessageDuration.LONG,
       priority: MessagePriority.URGENT
     }
+  }
+} as const;
+
+/**
+ * 农历节日消息配置
+ *
+ * 七夕、中秋等传统节日按农历月-日匹配，key 形如 '7-7'（农历七月初七）、'8-15'（农历八月十五）。
+ * 之所以单独放一张表：HOLIDAYS 的 key 是公历月-日，传统节日照公历写会在错误的日期触发。
+ */
+export const LunarHolidayMessages = {
+  '7-7': {
+    messages: ['七夕节快乐！牛郎织女今天相会呢～', '中国的情人节，真浪漫～'],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.HIGH
+  },
+  '8-15': {
+    messages: ['中秋节快乐！天依想吃月饼～', '月圆人团圆，真美好呢～'],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.HIGH
   }
 } as const;
 
@@ -692,9 +703,33 @@ export function getPageMessageConfig(pageType: string): MessageConfig {
 }
 
 /**
- * 根据日期获取节日或特殊日期消息配置
+ * 把公历日期换算成农历「月-日」key（如 '7-7'），用于匹配农历节日。
+ *
+ * 闰月返回 null：闰七月、闰八月不是七夕与中秋，匹配上去会误触发。
+ * 超出农历库支持范围（1901–2100）或日期非法时库会抛异常，这里一律返回 null，
+ * 让匹配退化为「当天没有农历节日」，不影响公历节日与特殊日期。
  */
-export function getHolidayMessageConfig(month: number, date: number): MessageConfig | null {
+function getLunarDateKey(year: number, month: number, date: number): string | null {
+  try {
+    const lunar = getLunar(year, month, date);
+    if (lunar.isLeap) return null;
+    return `${lunar.lunarMonth}-${lunar.lunarDate}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 根据日期获取节日或特殊日期消息配置
+ *
+ * 查找顺序：特殊日期（天依生日等）→ 公历节日 → 农历节日。
+ * year 仅用于农历换算，缺省取当前年份。
+ */
+export function getHolidayMessageConfig(
+  month: number,
+  date: number,
+  year: number = new Date().getFullYear()
+): MessageConfig | null {
   const dateKey = `${month}-${date}`;
   
   // 先检查特殊日期（优先级更高）
@@ -702,9 +737,15 @@ export function getHolidayMessageConfig(month: number, date: number): MessageCon
     return HolidayMessages.SPECIAL_DATES[dateKey as keyof typeof HolidayMessages.SPECIAL_DATES];
   }
   
-  // 再检查节日
+  // 再检查公历节日
   if (HolidayMessages.HOLIDAYS[dateKey as keyof typeof HolidayMessages.HOLIDAYS]) {
     return HolidayMessages.HOLIDAYS[dateKey as keyof typeof HolidayMessages.HOLIDAYS];
+  }
+
+  // 最后检查农历节日（七夕、中秋等）
+  const lunarKey = getLunarDateKey(year, month, date);
+  if (lunarKey && LunarHolidayMessages[lunarKey as keyof typeof LunarHolidayMessages]) {
+    return LunarHolidayMessages[lunarKey as keyof typeof LunarHolidayMessages];
   }
   
   return null;

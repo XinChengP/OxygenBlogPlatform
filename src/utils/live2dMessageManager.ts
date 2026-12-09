@@ -787,12 +787,14 @@ export class Live2DMessageHelper {
   /**
    * 显示节日或特殊日期消息
    * 返回是否显示了节日消息
+   *
+   * 年份一并传入：七夕、中秋等农历节日需要公历年份才能换算。
    */
   static showHolidayMessage(month?: number, date?: number): boolean {
     const now = new Date();
     const m = month ?? (now.getMonth() + 1);
     const d = date ?? now.getDate();
-    const config = getHolidayMessageConfig(m, d);
+    const config = getHolidayMessageConfig(m, d, now.getFullYear());
     
     if (config) {
       live2dMessageManager.showMessage(
