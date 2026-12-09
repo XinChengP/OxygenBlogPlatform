@@ -685,8 +685,9 @@ export const friendsLinks: FriendLink[] = [
     name: "饿师傅的技术札记",
     url: "https://hungryluo.top",
     description: "锦依卫-饿魔的个人博客，一个分享折腾日常的温馨小窝awa～",
-    // 头像为对方站点远程资源，与 alimey 的处理方式一致，直接引用远程链接
-    avatar: "https://hungryluo.top/uploads/icon-20261113-11ee08ff06088431.png",
+    // 头像存本地：对方站点对 /uploads/* 下发了 Cross-Origin-Resource-Policy: same-site，
+    // 跨站引用会被浏览器拦掉（直链能打开，但 <img> 必然失败），只能自己存一份
+    avatar: "/friendlink/hungryluo.jpg",
     category: 'blog'
   }
 ];
