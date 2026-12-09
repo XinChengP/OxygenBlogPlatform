@@ -18,6 +18,9 @@ const formatFileSize = (bytes?: number): string => {
   return mb >= 1 ? `${mb.toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`;
 };
 
+/** 灯箱缩放级别（模块常量，避免每次渲染生成新数组） */
+const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+
 // ImagePreview组件属性
 interface ImagePreviewProps {
   images: PreviewImage[];
@@ -41,7 +44,6 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [showInfo, setShowInfo] = useState(false);
   const [showKeyboardHint, setShowKeyboardHint] = useState(false);
   
@@ -103,13 +105,44 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
       preloader.src = '';
     };
   }, [currentImage]);
+
+  /*
+    预加载相邻图片的缩略图 / 高清图：灯箱里用左右键连续浏览时，
+    下一张往往要先等缩略图再等高清图，连续翻图会一顿一顿的。
+    这里只预取 thumb 和 large（最多两张），不预取动图原文件，避免一次拉数 MB。
+  */
+  useEffect(() => {
+    if (images.length < 2) return;
+
+    const neighbors = [
+      images[(currentIndex + 1) % images.length],
+      images[(currentIndex - 1 + images.length) % images.length],
+    ];
+    for (const image of neighbors) {
+      for (const src of [image.thumbnail, image.large]) {
+        if (!src) continue;
+        const preloader = new Image();
+        preloader.decoding = 'async';
+        preloader.src = src;
+      }
+    }
+  }, [currentIndex, images]);
   
   // 容器引用
   const containerRef = useRef<HTMLDivElement>(null);
-  
-  // 缩放级别预设
-  const zoomLevels = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
-  
+  // 实际图片节点：用于按缩放后的尺寸限制拖拽范围
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // 拖拽 / 触屏滑动状态（pointer capture 避免鼠标移出图片后丢失事件）
+  const dragPointerRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const swipePointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
+
   // 重置缩放和位置
   const resetTransform = useCallback(() => {
     setScale(1);
@@ -119,7 +152,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
   // 放大
   const zoomIn = useCallback(() => {
     setScale(prev => {
-      const nextLevel = zoomLevels.find(level => level > prev);
+      const nextLevel = ZOOM_LEVELS.find(level => level > prev);
       return nextLevel || 3;
     });
   }, []);
@@ -127,10 +160,51 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
   // 缩小
   const zoomOut = useCallback(() => {
     setScale(prev => {
-      const prevLevel = [...zoomLevels].reverse().find(level => level < prev);
+      const prevLevel = [...ZOOM_LEVELS].reverse().find(level => level < prev);
       return prevLevel || 0.5;
     });
   }, []);
+
+  /**
+   * 限制拖拽范围：缩放后图片边缘最多拖到视口边缘，避免把图拖出屏幕后“找不回来”。
+   * 位置是屏幕像素（CSS 里 translate 放在 scale 内层，实际位移等于 position）。
+   */
+  const clampPosition = useCallback((pos: { x: number; y: number }, currentScale: number) => {
+    const img = imgRef.current;
+    if (!img || typeof window === 'undefined') return pos;
+
+    const maxX = Math.max(0, (img.clientWidth * currentScale - window.innerWidth) / 2);
+    const maxY = Math.max(0, (img.clientHeight * currentScale - window.innerHeight) / 2);
+
+    return {
+      x: Math.min(maxX, Math.max(-maxX, pos.x)),
+      y: Math.min(maxY, Math.max(-maxY, pos.y)),
+    };
+  }, []);
+
+  // 缩放变化后重新校正位置，避免从 2x 缩回 1x 时图片停在屏幕外
+  useEffect(() => {
+    setPosition(prev => clampPosition(prev, scale));
+  }, [scale, clampPosition]);
+
+  // 滚轮缩放：桌面端看图更顺手；阻止默认滚动，避免页面跟着动
+  useEffect(() => {
+    const target = containerRef.current;
+    if (!target) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 1) return;
+      event.preventDefault();
+      if (event.deltaY < 0) {
+        zoomIn();
+      } else {
+        zoomOut();
+      }
+    };
+
+    target.addEventListener('wheel', handleWheel, { passive: false });
+    return () => target.removeEventListener('wheel', handleWheel);
+  }, [zoomIn, zoomOut]);
   
   // 切换到上一张图片
   const handlePrev = useCallback(() => {
@@ -178,27 +252,98 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
     }
   }, [onClose, handlePrev, handleNext, zoomIn, zoomOut, resetTransform]);
   
-  // 鼠标拖拽开始
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  /*
+    指针拖拽（同时覆盖鼠标和触屏）：
+    - scale > 1：拖拽平移查看细节，pointer capture 保证移出图片后不丢事件
+    - scale == 1 的触屏：记录起点，松手时按水平位移切换上一张/下一张
+  */
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
     if (scale > 1) {
+      dragPointerRef.current = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: position.x,
+        originY: position.y,
+      };
       setIsDragging(true);
-      setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // 合成事件或指针已释放时可能失败，忽略即可
+      }
+      return;
     }
-  }, [scale, position]);
-  
-  // 鼠标拖拽移动
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (isDragging && scale > 1) {
-      setPosition({
-        x: e.clientX - dragStart.x,
-        y: e.clientY - dragStart.y
-      });
+
+    if (e.pointerType === 'touch' && images.length > 1) {
+      swipePointerRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // 合成事件或指针已释放时可能失败，忽略即可
+      }
     }
-  }, [isDragging, scale, dragStart]);
-  
-  // 鼠标拖拽结束
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
+  }, [scale, position.x, position.y, images.length]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragPointerRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+
+    const next = {
+      x: drag.originX + e.clientX - drag.startX,
+      y: drag.originY + e.clientY - drag.startY,
+    };
+    setPosition(clampPosition(next, scale));
+  }, [clampPosition, scale]);
+
+  const handlePointerEnd = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragPointerRef.current;
+    if (drag && drag.id === e.pointerId) {
+      dragPointerRef.current = null;
+      setIsDragging(false);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // 指针已释放时忽略
+        }
+      }
+      return;
+    }
+
+    const swipe = swipePointerRef.current;
+    if (!swipe || swipe.id !== e.pointerId) return;
+    swipePointerRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // 指针已释放时忽略
+      }
+    }
+
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    // 水平滑动超过 60px 且明显大于垂直位移时才翻页，避免误触
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx > 0) {
+        handlePrev();
+      } else {
+        handleNext();
+      }
+    }
+  }, [handlePrev, handleNext]);
+
+  const handlePointerCancel = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragPointerRef.current?.id === e.pointerId) {
+      dragPointerRef.current = null;
+      setIsDragging(false);
+    }
+    if (swipePointerRef.current?.id === e.pointerId) {
+      swipePointerRef.current = null;
+    }
   }, []);
   
   // 双击切换缩放
@@ -235,21 +380,6 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
       setVisibility(true);
     };
   }, [setVisibility]);
-  
-  // 鼠标离开时停止拖拽
-  useEffect(() => {
-    const handleMouseLeave = () => {
-      setIsDragging(false);
-    };
-    
-    window.addEventListener('mouseup', handleMouseUp);
-    window.addEventListener('mouseleave', handleMouseLeave);
-    
-    return () => {
-      window.removeEventListener('mouseup', handleMouseUp);
-      window.removeEventListener('mouseleave', handleMouseLeave);
-    };
-  }, [handleMouseUp]);
   
   return (
     <motion.div 
@@ -404,17 +534,19 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
       <motion.div 
         ref={containerRef}
         className="relative max-w-[90vw] max-h-[85vh] flex items-center justify-center cursor-grab active:cursor-grabbing"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerCancel}
         onDoubleClick={handleDoubleClick}
+        style={{ touchAction: scale > 1 ? 'none' : 'pan-y' }}
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
         transition={{ duration: 0.3 }}
-        key={currentImage.id}
       >
         <motion.img
+          ref={imgRef}
           src={previewSrc}
           alt={currentImage.alt}
           className="max-w-full max-h-[85vh] object-contain rounded-lg select-none"
@@ -447,7 +579,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
             transition={{ duration: 0.3 }}
           >
             <Move className="w-4 h-4" />
-            <span>拖拽查看细节</span>
+            <span>拖拽查看细节 · 双击还原</span>
           </motion.div>
         )}
       </motion.div>
@@ -503,6 +635,20 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
                   <span>{currentIndex + 1} / {images.length}</span>
                 </div>
               )}
+              {currentImage.width && currentImage.height ? (
+                <div className="flex justify-between">
+                  <span className="text-white/60">尺寸</span>
+                  <span className="tabular-nums">
+                    {currentImage.width} × {currentImage.height}
+                  </span>
+                </div>
+              ) : null}
+              {currentImage.size ? (
+                <div className="flex justify-between">
+                  <span className="text-white/60">大小</span>
+                  <span className="tabular-nums">{formatFileSize(currentImage.size)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between">
                 <span className="text-white/60">缩放</span>
                 <span>{Math.round(scale * 100)}%</span>
@@ -546,6 +692,18 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
               <div className="flex justify-between">
                 <span className="text-white/60">重置</span>
                 <kbd className="px-2 py-0.5 bg-white/10 rounded text-xs">0</kbd>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/60">滚轮缩放</span>
+                <kbd className="px-2 py-0.5 bg-white/10 rounded text-xs">滚轮</kbd>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/60">双击放大/还原</span>
+                <kbd className="px-2 py-0.5 bg-white/10 rounded text-xs">双击</kbd>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/60">触屏翻页</span>
+                <kbd className="px-2 py-0.5 bg-white/10 rounded text-xs">左右滑</kbd>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/60">图片信息</span>
