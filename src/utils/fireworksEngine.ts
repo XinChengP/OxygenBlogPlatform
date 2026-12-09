@@ -200,7 +200,7 @@ class FireworksEngine {
     return this.running;
   }
 
-  start(message?: string): void {
+  start(message?: string, duration: number = 5000): void {
     if (this.running) return;
     if (typeof window === 'undefined') return;
     // Electron 桌面端跳过减少动态效果门控，让烟花特效正常播放
@@ -213,7 +213,7 @@ class FireworksEngine {
     const messages = ['哇，好漂亮的烟花呀！', '好美的烟花啊！'];
     live2dMessageManager.showFireworksMessage(
       message || messages[Math.floor(Math.random() * messages.length)],
-      5000,
+      duration,
     );
 
     this.volleyCount = 0;

@@ -778,7 +778,8 @@ export default function GuessSongGame() {
         } else if (fastAnswer) {
           notifyTianyi(GuessSongMessages.FAST, {
             song: currentQuestion.answer.name,
-            seconds: String(Math.ceil(countdown.remainingMs / 1000)),
+            // 模板写的是「只用了 N 秒」，要传已用时间（总时长 - 剩余），不是剩余时间
+            seconds: String(Math.max(1, Math.round(TIMED_MODE_SECONDS - countdown.remainingMs / 1000))),
           });
         } else {
           notifyTianyi(GuessSongMessages.CORRECT, {

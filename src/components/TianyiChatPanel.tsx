@@ -80,6 +80,30 @@ interface TianyiChatPanelProps {
 }
 
 /**
+ * 判断一条来源是否渲染成跳转链接。
+ *
+ * 站点说明（type=site）不渲染：这类资料是页面与功能的文字描述，链接指向的只是泛页面
+ * （/、/archive/、/tools/xxx/），跳过去看不到对应内容；条目标题直接当链接文字还很生硬，
+ * 彩蛋类条目的标题更会直接剧透彩蛋名字。文章/动态/更新日志仍照常给链接。
+ */
+function isLinkableSource(source: ChatSource | undefined): source is ChatSource {
+  return !!source && source.type !== 'site';
+}
+
+/**
+ * 回答里是否存在会真正渲染成链接的内联编号。
+ *
+ * 站点说明的【编号】会被吞掉，只有文章/动态/日志的编号才渲染成链接；
+ * 来源卡只在没有任何可渲染的内联链接时才出现，避免同一来源出现两遍。
+ */
+function hasRenderableCitation(text: string, sources: ChatSource[] | undefined): boolean {
+  if (!sources || sources.length === 0) return false;
+  const marks = text.match(/【\d+】/g);
+  if (!marks) return false;
+  return marks.some((mark) => isLinkableSource(sources[Number(mark.slice(1, -1)) - 1]));
+}
+
+/**
  * 把天依回答里的【编号】引用渲染成可点击的内联文章链接。
  *
  * 服务端提示词强制模型只能用【编号】引用文章（编号之外的标题一律视为幻觉），
@@ -96,9 +120,8 @@ function renderAnswerWithSources(
   return parts.map((part, index) => {
     const match = /^【(\d+)】$/.exec(part);
     if (match) {
-      // 渲染防御：编号超出 sources 范围（模型偶发写错编号）时输出纯文本，不渲染链接
       const source = sources[Number(match[1]) - 1];
-      if (source) {
+      if (isLinkableSource(source)) {
         return (
           <Link
             key={index}
@@ -111,6 +134,9 @@ function renderAnswerWithSources(
           </Link>
         );
       }
+      // 站点说明的编号直接吞掉：既不留生硬的【1】，也不渲染链接
+      if (source) return null;
+      // 渲染防御：编号超出 sources 范围（模型偶发写错序号）时输出纯文本，不渲染链接
     }
     return <React.Fragment key={index}>{part}</React.Fragment>;
   });
@@ -264,11 +290,15 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
       // 成功的回答同步推进 Live2D 气泡：气泡只显示前 60 字，完整内容看面板；
       // 错误提示只在面板内展示，不推气泡（避免同一句话出现两遍）
       if (success) {
-        // 气泡截 60 字同样可能把【N】切成残缺形态（如「【1」），
-        // 与后端一致先剥掉尾部残缺引用再补省略号
-        const bubble = answer.slice(0, 60).replace(/【\d*$/, '');
+        // 气泡只显示前 60 字，完整内容看面板。
+        // 站点说明的【编号】在面板里不渲染链接，气泡里同样去掉，避免留下孤零零的【1】；
+        // 截断可能把【N】切成残缺形态（如「【1」），与后端一致先剥掉尾部残缺引用再补省略号
+        const bubbleText = answer.replace(/【(\d+)】/g, (mark, digits) =>
+          isLinkableSource(data.sources?.[Number(digits) - 1]) ? mark : ''
+        );
+        const bubble = bubbleText.slice(0, 60).replace(/【\d*$/, '');
         live2dMessageManager.showMessage(
-          `${bubble}${answer.length > 60 ? '…' : ''}`,
+          `${bubble}${bubbleText.length > 60 ? '…' : ''}`,
           6000,
           4
         );
@@ -340,20 +370,22 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
                 ? renderAnswerWithSources(message.text, message.sources, onClose)
                 : message.text}
               {/*
-                来源卡：仅在回答没有【编号】内联引用时渲染，避免同一来源出现两遍
-                （类型图标区分文章/动态/日志/站点页面；按 url 去重防重复）
+                来源卡：仅在回答没有可渲染的【编号】内联链接时出现，避免同一来源出现两遍。
+                站点说明（type=site）不参与：它们指向泛页面，条目标题当链接文字既生硬又会剧透彩蛋。
+                类型图标区分文章/动态/日志；按 url 去重防重复。
               */}
               {message.role === 'tianyi' &&
                 message.sources &&
                 message.sources.length > 0 &&
-                !/【\d+】/.test(message.text) &&
+                !hasRenderableCitation(message.text, message.sources) &&
                 (() => {
                   const seen = new Set<string>();
                   const uniqueSources = message.sources.filter((source) => {
-                    if (seen.has(source.url)) return false;
+                    if (!isLinkableSource(source) || seen.has(source.url)) return false;
                     seen.add(source.url);
                     return true;
                   });
+                  if (uniqueSources.length === 0) return null;
                   return (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {uniqueSources.map((source) => {

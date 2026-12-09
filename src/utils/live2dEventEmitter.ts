@@ -123,7 +123,8 @@ export const emitLive2DEvent = (eventType: string, data?: Record<string, unknown
   live2dEventEmitter.emit(eventType, data);
 };
 
-export const emitThemeChangeEvent = (newTheme: string, previousTheme: string): void => {
+// previousTheme 可选：next-themes 的 theme 在挂载前是 undefined
+export const emitThemeChangeEvent = (newTheme: string, previousTheme?: string): void => {
   emitLive2DEvent(Live2DEvents.THEME_CHANGE, { newTheme, previousTheme, isDark: newTheme === 'dark', isLight: newTheme === 'light', timestamp: Date.now() });
 };
 

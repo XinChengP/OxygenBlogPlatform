@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
+import { emitThemeChangeEvent } from '@/utils/live2dEventEmitter';
 import { 
   getMusicPlayerVisibility, 
   setMusicPlayerVisibility, 
@@ -101,7 +102,7 @@ export default function SettingsPage() {
                 <div className="inline-flex rounded-lg overflow-hidden shadow-sm border border-border">
                   {/* 浅色模式选项 */}
                   <div
-                    onClick={() => setTheme('light')}
+                    onClick={() => { setTheme('light'); emitThemeChangeEvent('light', theme); }}
                     className={`group relative overflow-hidden p-4 transition-all duration-300 cursor-pointer ${
                       theme === 'light'
                         ? 'bg-card shadow-card'
@@ -131,7 +132,7 @@ export default function SettingsPage() {
                   
                   {/* 深色模式选项 */}
                   <div
-                    onClick={() => setTheme('dark')}
+                    onClick={() => { setTheme('dark'); emitThemeChangeEvent('dark', theme); }}
                     className={`group relative overflow-hidden p-4 transition-all duration-300 cursor-pointer border-l border-border ${
                       theme === 'dark'
                         ? 'bg-card shadow-card'
@@ -161,7 +162,7 @@ export default function SettingsPage() {
                   
                   {/* 跟随系统选项 */}
                   <div
-                    onClick={() => setTheme('system')}
+                    onClick={() => { setTheme('system'); emitThemeChangeEvent('system', theme); }}
                     className={`group relative overflow-hidden p-4 transition-all duration-300 cursor-pointer border-l border-border ${
                       theme === 'system'
                         ? 'bg-card shadow-card'

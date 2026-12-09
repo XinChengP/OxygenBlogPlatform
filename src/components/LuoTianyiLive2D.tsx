@@ -1,10 +1,20 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { usePathname } from 'next/navigation';
 import { live2dEventEmitter } from '../utils/live2dEventEmitter';
 import live2dMessageManager, { Live2DMessageHelper } from '../utils/live2dMessageManager';
-import { InteractionMessages, WeatherMessages, ContextAwareMessages, getRandomMessage, renderMessageTemplate } from '../setting/live2dMessages';
+import {
+  InteractionMessages,
+  WeatherMessages,
+  ContextAwareMessages,
+  MessagePriority,
+  getRandomMessage,
+  renderMessageTemplate,
+  type MessageConfig,
+} from '../setting/live2dMessages';
 import { useLive2DLoader } from '../hooks/useLive2DLoader';
+import { prefersReducedMotion } from '../utils/live2dReducedMotion';
 import { useAmbientWeather } from '../hooks/useAmbientWeather';
 import { fetchHitokoto } from '../utils/live2dHitokoto';
 import {
@@ -39,29 +49,26 @@ function setupLive2DMessageSystem(_basePath: string, signal: AbortSignal): void 
   };
   const THROTTLE_DELAY = 2000;
 
-  const messageConfig = {
+  const messageConfig: Record<'mouseover' | 'click', Array<{ selector: string; config: MessageConfig }>> = {
     mouseover: [
-      { selector: '.title a, h1, h2, h3', text: InteractionMessages.TITLE_HOVER.messages },
-      { selector: ".searchbox, input[type='search']", text: InteractionMessages.SEARCH_HOVER.messages },
-      { selector: 'nav a, .nav-link, .navigation a, header a, .navbar a, .menu-item a', text: InteractionMessages.NAVIGATION_HOVER.messages },
+      { selector: '.title a, h1, h2, h3', config: InteractionMessages.TITLE_HOVER },
+      { selector: ".searchbox, input[type='search']", config: InteractionMessages.SEARCH_HOVER },
+      { selector: 'nav a, .nav-link, .navigation a, header a, .navbar a, .menu-item a', config: InteractionMessages.NAVIGATION_HOVER },
     ],
     click: [
-      { selector: '#landlord #live2d', text: InteractionMessages.LIVE2D_CLICK.messages },
+      { selector: '#landlord #live2d', config: InteractionMessages.LIVE2D_CLICK },
     ],
   };
 
   const setupThrottledEvents = () => {
     if (signal.aborted) return;
 
-    const renderTip = (text: string, data: any) => {
-      if (data && data.text) return text.replace(/{text}/g, data.text || '');
-      return text;
-    };
-
-    const createHandler = (tips: any, eventType: 'mouseover' | 'click') => (e: Event) => {
+    const createHandler = (tips: { selector: string; config: MessageConfig }, eventType: 'mouseover' | 'click') => (e: Event) => {
       if (live2dMessageManager.isInFireworksMode()) return;
       const target = e.target as HTMLElement;
       if (!target.matches(tips.selector)) return;
+      // 已由组件自己接管悬停消息的区域（如文章列表卡片）不再重复触发
+      if (target.closest('[data-live2d-hover="handled"]')) return;
 
       // 节流判断在前，stopPropagation 在后——避免无意义地阻断不相关事件
       const now = Date.now();
@@ -72,15 +79,22 @@ function setupLive2DMessageSystem(_basePath: string, signal: AbortSignal): void 
       // 节流通过后才阻断事件传播
       e.stopPropagation();
 
-      let text = Array.isArray(tips.text) ? tips.text[Math.floor(Math.random() * tips.text.length)] : tips.text;
-      text = renderTip(text, { text: target.textContent || '' });
-      (window as any).showMessage(text);
+      /*
+        走管理器而不是直连 window.showMessage：
+        直连时配置里的 duration / priority 全部失效（实际固定 5 秒），
+        还会顶掉「上次读到 N%」气泡、天气与节日提醒，也不做重复抑制。
+      */
+      live2dMessageManager.showMessage(
+        getRandomMessage(tips.config),
+        tips.config.duration,
+        tips.config.priority
+      );
     };
 
-    messageConfig.mouseover.forEach((tips: any) => {
+    messageConfig.mouseover.forEach((tips) => {
       document.addEventListener('mouseover', createHandler(tips, 'mouseover'), { signal } as any);
     });
-    messageConfig.click.forEach((tips: any) => {
+    messageConfig.click.forEach((tips) => {
       document.addEventListener('click', createHandler(tips, 'click'), { signal } as any);
     });
   };
@@ -123,6 +137,14 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
   const pageStartTimeRef = useRef(Date.now());
   const weatherMessageShownRef = useRef(false);
   const lateNightMessageShownRef = useRef(false);
+  // 停留时长与阅读进度都按「档位」提醒，每档只说一次
+  // （此前每分钟 / 每 10 秒会重复同一档，读到后段会一直刷屏）
+  const stayTimeShownRef = useRef<Set<number>>(new Set());
+  const readingProgressShownRef = useRef<Set<number>>(new Set());
+  // 页面欢迎语：站内跳转时补一句，60 秒内只补一次，避免连续翻页刷屏
+  const lastPageMessageTimeRef = useRef(0);
+  const prevPathnameRef = useRef<string | null>(null);
+  const pathname = usePathname();
 
   // 天气联动：桌面端才请求；移动端/隐藏时 hook 内部直接跳过
   const ambientWeather = useAmbientWeather(!hidden && !isMobileDevice);
@@ -136,6 +158,29 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     const observer = new MutationObserver(syncThemeClass);
     observer.observe(document.documentElement, { attributeFilter: ['class'] });
     return () => observer.disconnect();
+  }, []);
+
+  /*
+    「减少动态效果」：看板娘照常加载，只在 <html> 上打标记，
+    由 live2d.css 关掉气泡、按钮与全局 toast 的过渡和动画
+    （模型自发的空闲动作由 useLive2DLoader 里的补丁屏蔽）。
+    Electron 恒为 false（见 utils/live2dReducedMotion），桌面端表现不变。
+  */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncReducedMotionClass = () => {
+      document.documentElement.classList.toggle(
+        'live2d-reduced-motion',
+        prefersReducedMotion()
+      );
+    };
+    syncReducedMotionClass();
+    media.addEventListener('change', syncReducedMotionClass);
+    return () => {
+      media.removeEventListener('change', syncReducedMotionClass);
+      document.documentElement.classList.remove('live2d-reduced-motion');
+    };
   }, []);
 
   const triggerFadeOut = useCallback((duration: number = 5000) => {
@@ -334,6 +379,8 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
   const getCurrentPageInfo = useCallback(() => {
     if (typeof window === 'undefined') return { page: '', path: '' };
     const path = window.location.pathname;
+    // 结尾斜杠统一去掉（trailingSlash 下 /blogs/ 与 /blogs 是同一个页面）
+    const normalized = path.replace(/\/+$/, '') || '/';
     const pageMap: Record<string, string> = {
       '/': '首页',
       '/about': '关于页面',
@@ -350,13 +397,19 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     };
     let pageType = '其他页面';
     for (const [route, name] of Object.entries(pageMap)) {
-      if (path.startsWith(route)) {
+      /*
+        '/' 必须精确匹配：startsWith('/') 对任何路径都成立，
+        放在循环第一位会让所有页面都被判成「首页」，其余页面的欢迎语永远不会触发。
+        其余路由允许「自身」或「自身 + 子路径」（/blogs/slug 归到「博客文章」）。
+      */
+      const matched = route === '/'
+        ? normalized === '/'
+        : normalized === route || normalized.startsWith(`${route}/`);
+      if (matched) {
         pageType = name;
         break;
       }
     }
-    if (path.startsWith('/blogs/') && path !== '/blogs') pageType = '博客文章';
-    if (path.startsWith('/tools/')) pageType = '工具页面';
     return { page: pageType, path };
   }, []);
 
@@ -365,24 +418,82 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     Live2DMessageHelper.showSmartPageMessage(page);
   }, [getCurrentPageInfo]);
 
+  /** 是否文章详情页（兼容 trailingSlash 带来的结尾斜杠差异） */
+  const isArticlePath = useCallback((path: string) => {
+    const normalized = path.replace(/\/+$/, '');
+    return normalized.startsWith('/blogs/') && normalized !== '/blogs';
+  }, []);
+
   const checkPageStayTime = useCallback(() => {
     const stayMinutes = Math.floor((Date.now() - pageStartTimeRef.current) / 60000);
-    Live2DMessageHelper.showStayTimeMessage(stayMinutes);
+    const thresholds = [5, 10, 15, 30];
+    const pending = thresholds.filter(
+      (threshold) => stayMinutes >= threshold && !stayTimeShownRef.current.has(threshold)
+    );
+    if (pending.length === 0) return;
+
+    // 一次只说最高的一档，并把更低的档位一并标记为已提醒，避免之后倒序补说
+    const hit = Math.max(...pending);
+    thresholds
+      .filter((threshold) => threshold <= hit)
+      .forEach((threshold) => stayTimeShownRef.current.add(threshold));
+    Live2DMessageHelper.showStayTimeMessage(hit);
   }, []);
 
   const detectReadingProgress = useCallback(() => {
     if (typeof window === 'undefined') return;
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (scrollHeight <= 0) return;
     const progress = Math.min((scrollTop / scrollHeight) * 100, 100);
-    Live2DMessageHelper.showReadingProgress(progress);
+
+    const thresholds = [25, 50, 75];
+    const pending = thresholds.filter(
+      (threshold) => progress >= threshold && !readingProgressShownRef.current.has(threshold)
+    );
+    if (pending.length === 0) return;
+
+    // 同停留时长：只说最高的一档，更低的档位一并标记为已提醒
+    const hit = Math.max(...pending);
+    thresholds
+      .filter((threshold) => threshold <= hit)
+      .forEach((threshold) => readingProgressShownRef.current.add(threshold));
+    Live2DMessageHelper.showReadingProgress(hit);
   }, []);
 
+  // 首次加载：3 秒后按「节日 → 时间问候 / 页面欢迎」智能问候
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const timer = setTimeout(() => showSmartPageMessage(), 3000);
+    const timer = setTimeout(() => {
+      lastPageMessageTimeRef.current = Date.now();
+      showSmartPageMessage();
+    }, 3000);
     return () => clearTimeout(timer);
   }, [showSmartPageMessage]);
+
+  /*
+    站内跳转：换页面后补一句该页面的欢迎语。
+    首次挂载由上面的 effect 负责（prevPathnameRef 为 null 时跳过），
+    且 60 秒内只补一次，避免连续翻页时每页都弹。
+  */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (prevPathnameRef.current === null) {
+      prevPathnameRef.current = pathname;
+      return;
+    }
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
+    if (isMobileDevice) return;
+
+    const timer = setTimeout(() => {
+      if (Date.now() - lastPageMessageTimeRef.current < 60000) return;
+      lastPageMessageTimeRef.current = Date.now();
+      const { page } = getCurrentPageInfo();
+      Live2DMessageHelper.showPageMessage(page);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [pathname, isMobileDevice, getCurrentPageInfo]);
 
   const handleThemeChange = useCallback((event: any) => {
     if (!event.data) return;
@@ -424,7 +535,12 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
       if (cancelled) return;
       if (text) {
         failureCount = 0;
-        updateMessage(text);
+        /*
+          走管理器（低优先级）而不是直连 updateMessage：
+          直连会顶掉任何正在显示的消息，并重置气泡的点击动作——
+          撞上「上次读到 N%」时，读者不仅看不到提示，跳回入口也一起丢了。
+        */
+        live2dMessageManager.showMessage(text, 5000, MessagePriority.LOW);
         schedule(45000);
       } else {
         // 失败退避：45s → 90s → 180s，上限 180s
@@ -438,12 +554,13 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [updateMessage, hidden, isMobileDevice]);
+  }, [hidden, isMobileDevice]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const currentPath = window.location.pathname;
-    if (!(currentPath.startsWith('/blogs/') && currentPath !== '/blogs')) return;
+    // 换文章就重新计进度：档位记录只对当前文章有效
+    readingProgressShownRef.current = new Set();
+    if (!isArticlePath(pathname)) return;
 
     let lastProgressMessage = 0;
     const handleScroll = () => {
@@ -454,7 +571,7 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [detectReadingProgress]);
+  }, [detectReadingProgress, isArticlePath, pathname]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -547,7 +664,8 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     const unsubscribeTheme = live2dEventEmitter.on('theme-change', handleThemeChange);
     const unsubscribeCustom = live2dEventEmitter.on('custom-message', (event: any) => {
       const msg = typeof event === 'string' ? event : event?.message || event?.data?.message || '收到消息啦～';
-      updateMessage(msg);
+      // 同样走管理器：这些是工具页的复制成功/失败反馈，不该顶掉更高优先级的消息
+      live2dMessageManager.showMessage(msg, 5000, MessagePriority.NORMAL);
     });
     const unsubscribeMusicPlay = live2dEventEmitter.on('music-play', () => Live2DMessageHelper.showMusicMessage('PLAY'));
     const unsubscribeMusicPause = live2dEventEmitter.on('music-pause', () => Live2DMessageHelper.showMusicMessage('PAUSE'));
@@ -558,7 +676,7 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
       unsubscribeMusicPlay();
       unsubscribeMusicPause();
     };
-  }, [handleThemeChange, updateMessage]);
+  }, [handleThemeChange]);
 
   // 订阅全局显隐状态变化（右下角悬浮按钮触发时同步到此组件）
   useEffect(() => {

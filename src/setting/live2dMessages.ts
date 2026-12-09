@@ -25,11 +25,11 @@ export interface MessageConfig {
    * 可选的抽取权重，数组长度需与 messages 一致。
    *
    * 为什么需要它：默认所有消息等概率抽取，但某些配置里句子的「分量」并不相同。
-   * 以归档页彩蛋为例，前四句是原创文案、后四句是歌词引用，
+   * 以归档页彩蛋为例，前五句是原创文案、后四句是歌词引用，
    * 创作者希望原创部分出现得更多，就需要能按权重分配概率。
    *
    * 实现要点：数组里存的是「相对整数」，不要求加起来等于 100。
-   * 例如 [3,3,3,3,1,1,1,1] 表示前四句各占 3/16（合计 75%），后四句各占 1/16（合计 25%）。
+   * 例如 [12,12,12,12,12,5,5,5,5] 表示前五句各占 12/64（合计 75%），后四句各占 5/64（合计 25%）。
    * 未配置该项（或长度不匹配）时退化为等概率，保证老配置行为不变。
    */
   weights?: readonly number[];
@@ -134,6 +134,20 @@ export const InteractionMessages = {
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.MEDIUM
+  },
+
+  // 文章列表页卡片悬停（占位符由调用方填充：title / category / readTime / date / excerpt）
+  POST_HOVER: {
+    messages: [
+      '对《{title}》感兴趣吗？点击查看详情～',
+      '这是一篇关于{category}的文章，阅读时间大约{readTime}分钟',
+      '发布于{date}，{excerpt}',
+      '天依觉得这篇文章看起来很有趣呢～',
+      '这篇{category}文章有{readTime}分钟的阅读时间',
+      '想看看「{title}」吗？天依推荐你阅读一下～'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.LOW
   }
 } as const;
 
@@ -471,11 +485,6 @@ export const MarkdownMessages = {
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
   },
-  COPY: {
-    messages: ['复制成功！代码已复制到剪贴板～', '复制好了！'],
-    duration: MessageDuration.SHORT,
-    priority: MessagePriority.LOW
-  },
   PUBLISH: {
     messages: ['好耶，发布成功！', '发布成功啦！'],
     duration: MessageDuration.NORMAL,
@@ -509,37 +518,6 @@ export const MarkdownMessages = {
   MODE_BLOG: {
     messages: ['切换到博客预览模式，看看效果如何～', '博客预览模式～'],
     duration: MessageDuration.SHORT,
-    priority: MessagePriority.LOW
-  },
-  IMPORT_EXPORT: {
-    messages: ['导入导出功能已打开，支持多种格式哦～', '导入导出功能～'],
-    duration: MessageDuration.NORMAL,
-    priority: MessagePriority.LOW
-  }
-} as const;
-
-/**
- * 通用消息配置
- */
-export const GeneralMessages = {
-  SUCCESS: {
-    messages: ['操作成功！', '完成了～', '好的！'],
-    duration: MessageDuration.SHORT,
-    priority: MessagePriority.NORMAL
-  },
-  ERROR: {
-    messages: ['好像出了点问题...', '出错了呢...'],
-    duration: MessageDuration.NORMAL,
-    priority: MessagePriority.HIGH
-  },
-  WARNING: {
-    messages: ['注意一下哦～', '提醒你一下～'],
-    duration: MessageDuration.NORMAL,
-    priority: MessagePriority.MEDIUM
-  },
-  INFO: {
-    messages: ['天依来告诉你一个小秘密～', '告诉你哦～'],
-    duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
   }
 } as const;
@@ -685,16 +663,18 @@ export function getTimeGreetingConfig(hour: number): MessageConfig {
  */
 export function getPageMessageConfig(pageType: string): MessageConfig {
   const pageConfigMap: Record<string, MessageConfig> = {
+    // key 必须与 LuoTianyiLive2D 的 getCurrentPageInfo 返回的页面名一致
+    '首页': WelcomeMessages.PAGE_LOAD,
     '关于页面': PageMessages.ABOUT,
     '归档页面': PageMessages.ARCHIVE,
     '留言板': PageMessages.GUESTBOOK,
     '博客文章': PageMessages.BLOGS,
     '工具页面': PageMessages.TOOLS,
     '设置页面': PageMessages.SETTINGS,
-    // 画廊/个人动态/更新日志复用各自的专属配置，避免 PageMessages 中重复定义
+    // 画廊/个人动态/开发日志复用各自的专属配置，避免 PageMessages 中重复定义
     '画廊页面': GalleryMessages.PAGE_VISIT,
     '个人动态': MomentsMessages.PAGE_VISIT,
-    '更新日志': ChangelogsMessages.PAGE_VISIT,
+    '开发日志': ChangelogsMessages.PAGE_VISIT,
     '友链页面': PageMessages.FRIENDS,
     '相关链接': PageMessages.LINKS
   };
@@ -795,16 +775,6 @@ export const GalleryMessages = {
     priority: MessagePriority.LOW
   },
   // 画廊图片点击消息 - 提高优先级，确保用户交互反馈优先显示
-  IMAGE_CLICK: {
-    messages: [
-      '这张图片真好看呢～',
-      '喜欢这张图片吗？',
-      '这张图的色调很舒服～',
-      '看起来真不错！'
-    ],
-    duration: MessageDuration.NORMAL,
-    priority: MessagePriority.MEDIUM
-  },
   // 画廊图片预览消息
   IMAGE_PREVIEW: {
     messages: [
@@ -893,7 +863,7 @@ export const GuessSongMessages = {
       '来玩{mode}吧～天依的歌你都认得出来吗？',
       '猜歌挑战开始！这次是{mode}，看看你能答对几首～',
       '准备好了吗？天依要考考你的曲库含量啦！',
-      '听片段猜歌名，慢慢玩，不着急～',
+      '听片段猜歌名，看看谁的耳朵最灵～',
       '耳机戴好了吗？{mode}要开始咯～',
       '天依把歌单打乱啦，来猜猜都是哪首？',
       '今天的曲库已经就位，先从{mode}热热身吧！',
@@ -905,7 +875,7 @@ export const GuessSongMessages = {
   CORRECT: {
     messages: [
       '答对啦！是《{song}》～',
-      '没错没错，《{song}》就是天依唱的！',
+      '没错没错，就是《{song}》！',
       '这都被你听出来了，《{song}》送给你～',
       '厉害呀，《{song}》答对了！',
       '《{song}》！你果然记得这首～',
@@ -958,7 +928,7 @@ export const GuessSongMessages = {
     messages: [
       '今天的每日挑战完成啦！答对 {correct}/{total} 题～',
       '每日挑战打卡成功！{correct}/{total}，明天还有新题哦～',
-      '今天的题全站一样，你答对了 {correct}/{total} 题！',
+      '今天的每日挑战题，你答对了 {correct}/{total} 题！',
       '今日挑战结束～{correct}/{total} 题，零点见！',
       '每日挑战收工！{correct}/{total} 题，图鉴 {collected} 首～'
     ],
@@ -1078,7 +1048,7 @@ export const WeatherMessages = {
   night: {
     messages: [
       '今晚夜色不错，{temp}°C，天依陪你待一会儿～',
-      '夜深了，现在 {temp}°C，记得早点休息～'
+      '天黑了，现在 {temp}°C，别太晚睡哦～'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
@@ -1154,27 +1124,13 @@ export const EasterEggMessages = {
 
   // ----------------------------------------------------------
   // 3. 博客列表页悬停彩蛋（key 为文章 slug，悬停卡片时触发）
+  //    key 必须与 src/content/blogs 下的真实文章 slug 一致，否则永远不会触发
   // ----------------------------------------------------------
   LIST_HOVER: {
-    // 《笨鸥》
+    // 《笨鸥 简谱》
     'benou-score': {
       messages: [
         '如果双腿跑不动，那就试着抓住风～天依相信每一只笨鸥都能飞到自己的天空！'
-      ],
-      duration: MessageDuration.LONG,
-      priority: MessagePriority.EASTER_EGG
-    },
-    // 彩蛋文章提示（Markdown 编辑器 / 颜色彩蛋演示文章）
-    'markdown-editor': {
-      messages: [
-        '发现了彩蛋文章！天依为你准备了特别的惊喜～'
-      ],
-      duration: MessageDuration.LONG,
-      priority: MessagePriority.EASTER_EGG
-    },
-    'color-egg': {
-      messages: [
-        '发现了彩蛋文章！天依为你准备了特别的惊喜～'
       ],
       duration: MessageDuration.LONG,
       priority: MessagePriority.EASTER_EGG
@@ -1192,8 +1148,35 @@ export const EasterEggMessages = {
     priority: MessagePriority.EASTER_EGG
   } as MessageConfig,
 
+  // 鼠标悬停在灯笼上（组件内 5 秒冷却）
+  LANTERN_HOVER: {
+    messages: [
+      '新年快洛，灯笼好像糖葫芦呀！不知道是什么味道的呢',
+      '红红的灯笼，好有过年的气氛呀～',
+      '好想把灯笼摘下来看一看里面是什么样子～',
+      '如果能把灯笼带回家就好了～',
+      '要是能在灯笼上写下愿望就好了～'
+    ],
+    duration: 5000,
+    priority: MessagePriority.MEDIUM
+  } as MessageConfig,
+
+  // 每收到一盏灯笼时的道谢（集满 4 盏放烟花之前）
+  LANTERN_THANKS: {
+    messages: [
+      '谢谢你送我的灯笼！好漂亮呀～',
+      '哇，收到了一个漂亮的灯笼！好开心～',
+      '哇哦，这是给我的灯笼吗？太漂亮了～',
+      '收到灯笼的感觉真好，谢谢你～',
+      '这个灯笼好可爱，谢谢你送给我～',
+      '谢谢你的灯笼，我好喜欢！'
+    ],
+    duration: MessageDuration.NORMAL,
+    priority: MessagePriority.EASTER_EGG
+  } as MessageConfig,
+
   // ----------------------------------------------------------
-  // 5. Markdown 编辑器颜色彩蛋（输入特定色值时触发）
+  // 5. Markdown 编辑器颜色彩蛋（鼠标悬停在对应色块上时触发）
   // ----------------------------------------------------------
   COLOR: {
     '#ee0000': {
@@ -1218,13 +1201,13 @@ export const EasterEggMessages = {
       '过去的水都流走了，前面的路还长着呢，天依会陪你去追逐新的风景的。',
       '你溯完整条时光长河啦，凡是过去，皆为序章。往后的章节，天依陪你慢慢写～',
       // 引自 ilem《白鸟过河滩》
-      '"白鸟白鸟不要回头望，你要替我飞去那地方"',
-      '"长风长风飘在山海间，白鸟白鸟展翅入苍天"',
+      '「白鸟白鸟不要回头望，你要替我飞去那地方」',
+      '「长风长风飘在山海间，白鸟白鸟展翅入苍天」',
       // 引自 Soda纯白《笨鸥》（词：举烛）
-      '"笨鸥一直飞，飞向海岸线的天空"',
-      '"有些事只能，做过笨鸥后才懂"'
+      '「笨鸥一直飞，飞向海岸线的天空」',
+      '「有些事只能，做过笨鸥后才懂」'
     ],
-    // 本组消息普遍偏长：最长一句 30 余字，另有三句歌词引用，
+    // 本组消息普遍偏长：最长一句 30 余字，另有四句歌词引用，
     // 默认的 LONG（4 秒）常常还没读完就消失了，故单独拉长到 9 秒
     duration: MessageDuration.LONG + 5000,
     priority: MessagePriority.EASTER_EGG,
@@ -1267,7 +1250,7 @@ export const ContextAwareMessages = {
   // 长时间无操作消息
   INACTIVE: {
     messages: [
-      '天依要睡着了...zzZ',
+      '天依要睡着了…zzZ',
       '还在吗？天依一个人好无聊～',
       '咦？怎么不动了？',
       '天依在等你回来～'
@@ -1429,7 +1412,7 @@ export const RocoSimulatorMessages = {
     messages: [
       '宠物已移除～有时候需要做出一些艰难的选择呢',
       '再见了小伙伴～下次再一起战斗吧～',
-      '阵容调整中...天依相信你的判断！',
+      '阵容调整中…天依相信你的判断！',
       '移除了呢～是为了给更棒的宠物腾位置吗？'
     ],
     duration: MessageDuration.NORMAL,
@@ -1451,7 +1434,7 @@ export const RocoSimulatorMessages = {
     messages: [
       '血脉觉醒！这只宠物获得了新的力量～',
       '选择了血脉呢～这可是影响战斗的重要决定！',
-      '血脉之力涌动中...感觉变得更强了！',
+      '血脉之力涌动中…感觉变得更强了！',
       '天依觉得这是个很棒的选择哦～'
     ],
     duration: MessageDuration.NORMAL,
@@ -1474,7 +1457,7 @@ export const RocoSimulatorMessages = {
       '这只宠物被禁赛了～看来太强了需要休息一下呢',
       '禁赛成功！为了公平竞技，这是必要的措施哦～',
       '暂时不能上场了呢～不过其他宠物也有机会表现啦～',
-      '被禁赛了...天依会为它加油的！'
+      '被禁赛了…天依会为它加油的！'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.LOW
@@ -1504,21 +1487,10 @@ export const RocoSimulatorMessages = {
   // 互斥冲突消息
   EXCLUSIVE_CONFLICT: {
     messages: [
-      '这两只宠物不能同时上场呢～它们好像不太合得来...',
+      '这两只宠物不能同时上场呢～它们好像不太合得来…',
       '检测到互斥关系！需要选择其中一只留下哦～',
       '冲突警告！这两只宠物在一起会打架的～',
       '不能同时选择呢～天依建议你好好考虑一下搭配！'
-    ],
-    duration: MessageDuration.NORMAL,
-    priority: MessagePriority.MEDIUM
-  },
-  // 魔力值超限消息
-  MAGIC_OVER_LIMIT: {
-    messages: [
-      '魔力值超限啦！阵容太强了需要调整一下～',
-      '魔力值不够了呢～要平衡一下阵容的实力哦～',
-      '超出限制啦！试试换一些魔力值低的宠物吧～',
-      '魔力值爆表！天依觉得你需要重新规划一下阵容～'
     ],
     duration: MessageDuration.NORMAL,
     priority: MessagePriority.MEDIUM

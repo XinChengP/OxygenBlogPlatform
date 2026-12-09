@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigationVisibility } from '@/contexts/NavigationVisibilityContext';
 import live2dMessageManager from '@/utils/live2dMessageManager';
-import { EasterEggMessages } from '@/setting/live2dMessages';
+import { EasterEggMessages, getRandomMessage } from '@/setting/live2dMessages';
 import { fireworksEngine } from '@/utils/fireworksEngine';
 
 interface LanternProps {
@@ -638,14 +638,8 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
       const COOLDOWN = 5000; // 5秒冷却时间，与消息显示时长一致
       let isMessageQueued = false;
       
-      // 灯笼相关的消息数组
-      const lanternMessages = [
-        '新年快洛，灯笼好像糖葫芦呀！不知道是什么味道的呢',
-        '红红的灯笼，好有过年的气氛呀～',
-        '好想把灯笼摘下来看一看里面是什么样子～',
-        '如果能把灯笼带回家就好了～',
-        '要是能在灯笼上写下愿望就好了～',
-      ];
+      // 悬停文案集中在配置中心（EasterEggMessages.LANTERN_HOVER）
+      const hoverConfig = EasterEggMessages.LANTERN_HOVER;
       
       return () => {
         const now = Date.now();
@@ -659,11 +653,11 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
           return;
         }
         
-        // 随机选择一个消息
-        const randomIndex = Math.floor(Math.random() * lanternMessages.length);
-        const message = lanternMessages[randomIndex];
-        
-        live2dMessageManager.showMessage(message, 5000, 5); // 提高优先级，确保及时显示
+        live2dMessageManager.showMessage(
+          getRandomMessage(hoverConfig),
+          hoverConfig.duration,
+          hoverConfig.priority
+        );
         lastTriggerTime = now;
         isMessageQueued = true;
         
@@ -809,7 +803,7 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
       if (lanternCounter === 4 && !isEasterEggTriggered) {
         // 触发彩蛋消息并启动全局烟花引擎
         const lanternEgg = EasterEggMessages.LANTERN;
-        fireworksEngine.start(lanternEgg.messages[0]);
+        fireworksEngine.start(lanternEgg.messages[0], lanternEgg.duration);
         // 标记彩蛋消息已触发
         isEasterEggTriggered = true;
       } else if (lanternCounter < 4) {
@@ -827,20 +821,13 @@ export default function Lantern({ text = '新春快乐', enabled = true }: Lante
         return;
       }
       
-      const messages = [
-        '谢谢你送我的灯笼！好漂亮呀～',
-        '哇，收到了一个漂亮的灯笼！好开心～',
-        '哇哦，这是给我的灯笼吗？太漂亮了～',
-        '收到灯笼的感觉真好，谢谢你～',
-        '这个灯笼好可爱，谢谢你送给我～',
-        '谢谢你的灯笼，我好喜欢！',
-      ];
-      
-      // 随机选择一条消息立即触发
-      if (messages.length > 0) {
-        const randomIndex = Math.floor(Math.random() * messages.length);
-        live2dMessageManager.showMessage(messages[randomIndex], 3000, 10); // 最高优先级
-      }
+      // 道谢文案集中在配置中心（EasterEggMessages.LANTERN_THANKS）
+      const thanksConfig = EasterEggMessages.LANTERN_THANKS;
+      live2dMessageManager.showMessage(
+        getRandomMessage(thanksConfig),
+        thanksConfig.duration,
+        thanksConfig.priority
+      );
     }
     
     // 存储已隐藏的灯笼索引

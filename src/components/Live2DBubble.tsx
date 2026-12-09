@@ -108,6 +108,14 @@ export default function Live2DBubble({
       >
         {message || ''}
       </div>
+
+      {/*
+        屏幕阅读器播报：气泡本身会在有无消息之间切换 display，live region 不可靠，
+        所以单独放一个常驻的视觉隐藏区域，消息变化时由它播报。
+      */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {message || ''}
+      </div>
     </>
   );
 }

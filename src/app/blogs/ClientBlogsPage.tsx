@@ -13,6 +13,7 @@ import live2dMessageManager, { Live2DMessageHelper } from '@/utils/live2dMessage
 import PageHeader from '@/components/ui/PageHeader';
 import { usePostStats } from '@/hooks/usePostStats';
 import { formatViewCount } from '@/setting/InteractionSetting';
+import { InteractionMessages, getRandomMessage, renderMessageTemplate } from '@/setting/live2dMessages';
 
 interface BlogPost {
   id: string;
@@ -84,17 +85,17 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
     // 命中了列表悬停彩蛋则直接返回，不再显示普通悬停消息
     if (Live2DMessageHelper.showListHoverEasterEgg(post.slug)) return;
 
-    // 普通悬停消息
-    const hoverMessages = [
-      `对《${post.title}》感兴趣吗？点击查看详情～`,
-      `这是一篇关于${post.category}的文章，阅读时间大约${post.readTime}分钟`,
-      `发布于${formatDate(post.date)}，${post.excerpt?.substring(0, 30)}...`,
-      `天依觉得这篇文章看起来很有趣呢～`,
-      `这篇${post.category}文章有${post.readTime}分钟的阅读时间`,
-      `想看看「${post.title}」吗？天依推荐你阅读一下～`
-    ];
-    const randomMessage = hoverMessages[Math.floor(Math.random() * hoverMessages.length)];
-    live2dMessageManager.showMessage(randomMessage, 3000, 1);
+    // 普通悬停消息（文案集中在 InteractionMessages.POST_HOVER）
+    const config = InteractionMessages.POST_HOVER;
+    const message = renderMessageTemplate(getRandomMessage(config), {
+      title: post.title,
+      category: post.category,
+      readTime: String(post.readTime),
+      date: formatDate(post.date),
+      // 占位符为空时模板会原样保留，这里兜底成一句完整的话
+      excerpt: post.excerpt ? `${post.excerpt.substring(0, 30)}…` : '内容简介就等你自己看啦',
+    });
+    live2dMessageManager.showMessage(message, config.duration, config.priority);
   };
 
   const handlePostLeave = () => {
@@ -126,16 +127,6 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
     const date = new Date(dateString);
     return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
   };
-
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      const debugInterval = setInterval(() => {
-        const status = live2dMessageManager.getStatus();
-        console.log('Live2D消息管理器状态:', status);
-      }, 5000);
-      return () => clearInterval(debugInterval);
-    }
-  }, []);
 
   if (initialPosts.length === 0) {
     return (
@@ -283,6 +274,8 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                     transition={{ duration: MOTION_DURATION, layout: { duration: MOTION_DURATION } }}
                     onMouseEnter={() => handlePostHover(post)}
                     onMouseLeave={handlePostLeave}
+                    // 告诉 DOM 级悬停监听：这张卡片的悬停消息已由组件接管，别再弹一条
+                    data-live2d-hover="handled"
                   >
                     <Link href={`/blogs/${encodeURIComponent(post.slug)}`} className="nav-link">
                       {post.coverImage ? (

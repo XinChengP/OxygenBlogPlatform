@@ -370,8 +370,8 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
       timestamp: Date.now()
     });
 
-    // 发送图片点击消息（使用配置化消息）
-    Live2DMessageHelper.showGalleryMessage('IMAGE_CLICK');
+    // 不再额外发「图片点击」消息：打开预览时 IMAGE_PREVIEW 已经覆盖这一下，
+    // 两个都发会让一次点击弹两条
   };
 
   // 关闭预览
@@ -392,8 +392,15 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
     Live2DMessageHelper.showGalleryMessage('PREVIEW_CLOSE');
   };
 
+  // 欢迎语每次进入画廊只发一次：远程图库分批合并会改写 images / categories 的长度，
+  // 依赖它们的 effect 会被重复触发
+  const pageVisitShownRef = useRef(false);
+
   // 画廊加载完成事件
   useEffect(() => {
+    if (pageVisitShownRef.current) return;
+    pageVisitShownRef.current = true;
+
     emitLive2DEvent(Live2DEvents.PAGE_LOAD, {
       page: 'gallery',
       totalImages: state.images.length,

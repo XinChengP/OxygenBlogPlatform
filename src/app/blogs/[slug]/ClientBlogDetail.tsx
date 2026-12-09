@@ -305,6 +305,8 @@ export default function ClientBlogDetail({
     2. 在元信息栏渲染一个 inline 的「续读 N%」入口（移动端不加载看板娘，靠它兜底）。
   */
   const [resumePercent, setResumePercent] = useState<number | null>(null);
+  // 是否已经排了「上次读到 N%」气泡：隐藏文章彩蛋要等它播完再放
+  const [resumePromptPending, setResumePromptPending] = useState(false);
   // 浏览量：元信息栏共享同一份状态（页面只发起一次请求）
   const { views } = useArticleViews(blog.slug);
   const articleImagesRef = useRef<PreviewImage[]>([]);
@@ -532,18 +534,23 @@ export default function ClientBlogDetail({
     };
   }, [currentTheme]);
 
-  // 检测隐藏标签博客并触发彩蛋消息
+  // 检测隐藏文章并触发彩蛋消息
   useEffect(() => {
-    // 如果博客带有 hidden 标签，触发 Live2D 彩蛋消息
-    if (blog.hidden) {
-      // 延迟触发，避免与其他初始化消息冲突
-      const timer = setTimeout(() => {
-        Live2DMessageHelper.showHiddenTagEasterEgg();
-      }, 2000);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [blog.hidden]);
+    // frontmatter 标记了 hidden 的文章（不出现在列表/搜索/归档里，只能直接链接打开）
+    if (!blog.hidden) return;
+
+    /*
+      有「上次读到 N%」提示时（气泡停留 8 秒）等它播完再放彩蛋：
+      彩蛋优先级 10，会进入彩蛋模式并屏蔽普通消息，两者同一时刻触发时续读提示会被吞掉，
+      读者既看不到百分比，也失去点击跳回的入口。
+    */
+    const delay = resumePromptPending ? 11000 : 2000;
+    const timer = setTimeout(() => {
+      Live2DMessageHelper.showHiddenTagEasterEgg();
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [blog.hidden, resumePromptPending]);
 
   // 特定文章专属彩蛋消息（按 slug 匹配，无配置时静默跳过）
   useEffect(() => {
@@ -600,6 +607,9 @@ export default function ClientBlogDetail({
 
     // 已经滚过一段距离（说明正在读）就不弹提醒，但保留元信息栏的续读入口
     if (window.scrollY > 200) return;
+
+    // 告诉隐藏文章彩蛋：有续读提示要播，让它错开时间
+    setResumePromptPending(true);
 
     const timer = setTimeout(() => {
       Live2DMessageHelper.showResumeReadingMessage(saved, () => {

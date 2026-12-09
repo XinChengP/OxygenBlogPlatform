@@ -5,13 +5,8 @@
  */
 
 import {
-  MessageConfig,
   getRandomMessage,
-  MessagePriority,
-  MessageDuration,
   WelcomeMessages,
-  InteractionMessages,
-  PageMessages,
   TimeMessages,
   ReadingMessages,
   ResumeReadingMessages,
@@ -19,8 +14,6 @@ import {
   MusicMessages,
   CopyMessages,
   MarkdownMessages,
-  GeneralMessages,
-  HolidayMessages,
   EasterEggMessages,
   GalleryMessages,
   MomentsMessages,
@@ -40,13 +33,17 @@ class Live2DMessageManager {
   private static instance: Live2DMessageManager;
   private isInitialized = false;
   // 队列条目可携带一个点击动作：气泡被点击时执行（仅「继续阅读」这类可交互消息使用）
-  private messageQueue: Array<{message: string, duration: number, priority: number, action?: () => void}> = [];
+  // queuedAt 用于丢弃排队过久的陈旧消息：连续悬停时队列会堆满早就过时的提示
+  private messageQueue: Array<{message: string, duration: number, priority: number, action?: () => void, queuedAt: number}> = [];
   private isDisplayingMessage = false;
   private currentTimeout: NodeJS.Timeout | null = null;
   private lastMessage = '';
   private lastMessageTime = 0;
   private readonly MESSAGE_COOLDOWN = 500; // 消息冷却时间（毫秒）
   private readonly MIN_MESSAGE_INTERVAL = 800; // 消息间最小间隔（毫秒）
+  // 队列上限与过期时间：只保留优先级最高的 3 条，超过 8 秒的条目直接丢弃
+  private readonly MAX_QUEUE_LENGTH = 3;
+  private readonly QUEUE_MAX_AGE = 8000;
   private currentPriority = 0; // 当前显示消息的优先级
   
   // 彩蛋模式状态
@@ -135,14 +132,27 @@ class Live2DMessageManager {
       }
 
       // 低优先级消息加入队列
-      this.messageQueue.push({ message, duration, priority, action });
-      // 按优先级排序队列
-      this.messageQueue.sort((a, b) => b.priority - a.priority);
+      this.messageQueue.push({ message, duration, priority, action, queuedAt: now });
+      // 按优先级排序并清理过期/超长条目
+      this.pruneQueue(now);
       return;
     }
 
     // 立即显示消息
     this.displayMessage(message, duration, priority, action);
+  }
+
+  /**
+   * 整理队列：丢弃过期条目，按优先级排序（同级取最新），并限制长度。
+   *
+   * 连续悬停标题/导航时，低优先级消息会不断堆积；不加限制的话，
+   * 用户早就离开那个元素了，队列里的旧提示还会一条条慢悠悠放出来。
+   */
+  private pruneQueue(now: number): void {
+    this.messageQueue = this.messageQueue
+      .filter((item) => now - item.queuedAt <= this.QUEUE_MAX_AGE)
+      .sort((a, b) => b.priority - a.priority || b.queuedAt - a.queuedAt)
+      .slice(0, this.MAX_QUEUE_LENGTH);
   }
 
   /**
@@ -386,10 +396,22 @@ class Live2DMessageManager {
 
     // 检查队列中是否有待显示的消息
     if (this.messageQueue.length > 0) {
+      this.pruneQueue(Date.now());
       const nextMessage = this.messageQueue.shift();
       if (nextMessage) {
         // 延迟一点时间再显示下一条消息，避免消息闪烁
         setTimeout(() => {
+          /*
+            这 300ms 里状态可能已经变了，出队前必须重新检查：
+            - 进入了彩蛋/烟花/歌词模式：排队消息一律丢弃，不能顶掉模式内的内容；
+            - 已有新消息在显示：只有优先级更高才打断，否则这条排队消息已经过时。
+            （此前无条件 displayMessage，会把刚显示的新消息直接覆盖掉。）
+          */
+          if (this.isFireworksMode || this.isLyricsMode || this.isEasterEggMode) return;
+          if (this.isDisplayingMessage) {
+            if (nextMessage.priority <= this.currentPriority) return;
+            this.interruptCurrentMessage();
+          }
           this.displayMessage(nextMessage.message, nextMessage.duration, nextMessage.priority, nextMessage.action);
         }, 300);
       }
@@ -466,6 +488,16 @@ class Live2DMessageManager {
     if (this.isEasterEggMode) {
       this.exitEasterEggMode();
     }
+
+    /*
+      歌词模式会重写 window.showMessage 为带过滤的转发器，
+      不在这里退出的话，重置后所有消息都会被静默丢弃、且再也恢复不了。
+      烟花模式同理（阻塞全部消息），一并清掉。
+    */
+    if (this.isLyricsMode) {
+      this.exitLyricsMode();
+    }
+    this.isFireworksMode = false;
 
     // 重置所有状态
     this.isDisplayingMessage = false;
@@ -582,10 +614,15 @@ class Live2DMessageManager {
         return;
       }
 
-      // 只在有明显行为变化时显示消息
+      /*
+        只在有明显行为变化时显示消息。
+        timeOnPage > 300 用于放行「长时间阅读」与「时间+页面组合」两类消息——
+        追踪器会周期性上报，缺了这条门控它们永远抽不到。
+      */
       if (context.isInactive ||
           context.scrollSpeed === 'fast' ||
           context.returnVisits > 2 ||
+          context.timeOnPage > 300 ||
           (context.isLateNight && context.timeOnPage > 60)) {
         this.showContextAwareMessage(context);
         lastContextMessageTime = now;
@@ -626,23 +663,6 @@ export class Live2DMessageHelper {
     const config = WelcomeMessages[type];
     live2dMessageManager.showMessage(
       getRandomMessage(config),
-      config.duration,
-      config.priority
-    );
-  }
-
-  /**
-   * 显示互动消息
-   */
-  static showInteractionMessage(
-    type: 'TITLE_HOVER' | 'SEARCH_HOVER' | 'NAVIGATION_HOVER' | 'LIVE2D_CLICK',
-    data?: { text?: string }
-  ): void {
-    const config = InteractionMessages[type];
-    const message = getRandomMessage(config);
-    const renderedMessage = renderMessageTemplate(message, data);
-    live2dMessageManager.showMessage(
-      renderedMessage,
       config.duration,
       config.priority
     );
@@ -771,20 +791,6 @@ export class Live2DMessageHelper {
   }
 
   /**
-   * 显示通用消息
-   */
-  static showGeneralMessage(
-    type: 'SUCCESS' | 'ERROR' | 'WARNING' | 'INFO'
-  ): void {
-    const config = GeneralMessages[type];
-    live2dMessageManager.showMessage(
-      getRandomMessage(config),
-      config.duration,
-      config.priority
-    );
-  }
-
-  /**
    * 显示节日或特殊日期消息
    * 返回是否显示了节日消息
    *
@@ -848,8 +854,8 @@ export class Live2DMessageHelper {
   }
 
   /**
-   * 显示隐藏标签博客的彩蛋消息
-   * 当用户打开带有 hidden 标签的博客时触发
+   * 显示隐藏文章的彩蛋消息
+   * 当用户打开 frontmatter 标记了 hidden 的文章时触发
    */
   static showHiddenTagEasterEgg(): void {
     // 随机选择发现消息或特别提示
@@ -925,11 +931,11 @@ export class Live2DMessageHelper {
 
   /**
    * 显示画廊页面消息
-   * @param type 消息类型（PAGE_VISIT, CATEGORY_CHANGE, IMAGE_CLICK, IMAGE_PREVIEW, PREVIEW_CLOSE, SCROLL）
+   * @param type 消息类型（PAGE_VISIT, CATEGORY_CHANGE, IMAGE_PREVIEW, PREVIEW_CLOSE, SCROLL）
    * @param data 可选数据，用于模板渲染（如 {category} 占位符替换）
    */
   static showGalleryMessage(
-    type: 'PAGE_VISIT' | 'CATEGORY_CHANGE' | 'IMAGE_CLICK' | 'IMAGE_PREVIEW' | 'PREVIEW_CLOSE' | 'SCROLL',
+    type: 'PAGE_VISIT' | 'CATEGORY_CHANGE' | 'IMAGE_PREVIEW' | 'PREVIEW_CLOSE' | 'SCROLL',
     data?: { category?: string }
   ): void {
     const config = GalleryMessages[type];
@@ -981,10 +987,10 @@ export class Live2DMessageHelper {
 
   /**
    * 显示洛克王国宠物模拟器消息
-   * @param type 消息类型（PAGE_VISIT, ADD_TO_LINEUP, REMOVE_FROM_LINEUP, SWITCH_SKIN, SELECT_TALENT, CLEAR_LINEUP, BAN_PET, UNBAN_PET, LINEUP_FULL, EXCLUSIVE_CONFLICT, MAGIC_OVER_LIMIT）
+   * @param type 消息类型（PAGE_VISIT, ADD_TO_LINEUP, REMOVE_FROM_LINEUP, SWITCH_SKIN, SELECT_TALENT, CLEAR_LINEUP, BAN_PET, UNBAN_PET, LINEUP_FULL, EXCLUSIVE_CONFLICT）
    */
   static showRocoSimulatorMessage(
-    type: 'PAGE_VISIT' | 'ADD_TO_LINEUP' | 'REMOVE_FROM_LINEUP' | 'SWITCH_SKIN' | 'SELECT_TALENT' | 'CLEAR_LINEUP' | 'BAN_PET' | 'UNBAN_PET' | 'LINEUP_FULL' | 'EXCLUSIVE_CONFLICT' | 'MAGIC_OVER_LIMIT'
+    type: 'PAGE_VISIT' | 'ADD_TO_LINEUP' | 'REMOVE_FROM_LINEUP' | 'SWITCH_SKIN' | 'SELECT_TALENT' | 'CLEAR_LINEUP' | 'BAN_PET' | 'UNBAN_PET' | 'LINEUP_FULL' | 'EXCLUSIVE_CONFLICT'
   ): void {
     const config = RocoSimulatorMessages[type];
     if (!config) return;

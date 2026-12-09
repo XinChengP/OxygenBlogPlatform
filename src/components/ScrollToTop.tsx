@@ -11,6 +11,7 @@ import { isElectron } from '@/utils/isElectron';
 import { throttle } from '@/utils/performanceUtils';
 import { fireworksEngine } from '@/utils/fireworksEngine';
 import { Z_INDEX } from '@/utils/zIndex';
+import { emitThemeChangeEvent } from '@/utils/live2dEventEmitter';
 
 /**
  * 页面悬浮控制组
@@ -127,7 +128,10 @@ export default function ScrollToTop() {
   );
 
   const toggleTheme = useCallback(() => {
-    setTheme(theme === 'dark' ? 'light' : 'dark');
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    // 通知看板娘：ThemeMessages 一直没有事件来源，主题切换台词从未触发过
+    emitThemeChangeEvent(nextTheme, theme);
   }, [theme, setTheme]);
 
   const toggleThemeButton = useCallback(() => {
