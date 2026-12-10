@@ -247,7 +247,7 @@ function Footer() {
             md:justify-between 在 1fr 平分下不产生额外作用，保留仅为对齐两端语义。
             移动端纵向堆叠沿用 gap-8，桌面端横向间距加大到 gap-x-16（64px），
             避免中等宽度屏幕下左右两栏文字贴得太近 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-x-50 md:justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-x-30 md:justify-between">
           {/* 第一栏：站点信息 */}
           <div className="text-center md:text-left">
             {/* 版权行不是文档章节，用 p 而不是 h3：
