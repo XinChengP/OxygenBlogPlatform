@@ -9,7 +9,7 @@
  *
  * 除原始内容外，还会生成几类「派生知识块」，专门补语义检索的盲区：
  *   - 全部文章清单（按分类列出标题/日期/置顶），回答「有哪些文章」
- *   - 分类文章清单（技术/学习/生活/随笔/洛天依），回答「有哪些 XX 文章」
+ *   - 分类文章清单（技术/随笔/整活），回答「有哪些 XX 文章」
  *   - 最新发布 / 最近更新（分别按 date / updatedAt 排序），回答「最新文章 / 最近更新了什么」
  *   - 最近的开发日志（按时间倒序），回答「最近更新了什么」
  *
@@ -42,7 +42,7 @@ const CHANGELOG_TYPE_LABELS = {
 };
 
 /** 分类展示顺序：与 blogSetting.ts 的 categories 保持一致 */
-const CATEGORY_ORDER = ['技术', '学习', '生活', '随笔', '洛天依'];
+const CATEGORY_ORDER = ['技术', '随笔', '整活'];
 
 /** 管理令牌：环境变量优先，其次 cloudflare/interactions/.dev.vars */
 async function resolveAdminToken() {
@@ -230,7 +230,7 @@ async function main() {
   const inventoryLines = sortCategories(categoryMap.keys()).map((category) => {
     const posts = [...categoryMap.get(category)].sort((a, b) => dateValue(b.date) - dateValue(a.date));
     // 清单只放标题/日期/置顶：Worker 侧 metadata.text 上限 800 字，
-    // 带上标签会把末尾的「洛天依」分类截掉；标签已写进每篇正文块，不影响检索
+    // 带上标签会把末尾的分类截掉；标签已写进每篇正文块，不影响检索
     const list = posts.map((post) => {
       const extra = [post.date, post.pinned ? '置顶' : ''].filter(Boolean).join('，');
       return `《${post.title}》（${extra}）`;
@@ -251,10 +251,8 @@ async function main() {
   // 召回更稳，也让模型能列出该分类下的完整文章列表。
   const CATEGORY_ID_SLUGS = {
     技术: 'tech',
-    学习: 'study',
-    生活: 'life',
+    整活: 'zhenghuo',
     随笔: 'essay',
-    洛天依: 'tianyi',
   };
   sortCategories(categoryMap.keys()).forEach((category, index) => {
     const posts = [...categoryMap.get(category)].sort((a, b) => dateValue(b.date) - dateValue(a.date));

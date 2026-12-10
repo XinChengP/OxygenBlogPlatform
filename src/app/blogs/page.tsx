@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 
   title: '博客文章',
   description:
-    '全部博客文章列表：前端开发技术、VOCALOID 相关内容、生活感悟与学习笔记，支持按分类、标签与关键词筛选。',
+    '全部博客文章列表：前端开发技术、VOCALOID 相关内容、随笔记录与整活内容，支持按分类、标签与关键词筛选。',
 };
 
 /**

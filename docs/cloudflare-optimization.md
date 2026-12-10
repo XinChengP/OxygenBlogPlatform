@@ -37,17 +37,22 @@
 
 Service Worker 文件如果被浏览器强缓存 4 小时，SW 版本更新会延迟最多 4 小时才被发现。
 
-### 规则 4：HTML 页面（保持现状或略降）
+### 规则 4：HTML 页面
 
-- **When**: `http.request.uri.path matches "^/"`（兜底，放在最后）
+- **When**: `not http.request.uri.path contains "."`（无扩展名路径，兜底，放在最后）
 - **Edge TTL**: 4 hours
-- **Browser TTL**: 4 hours（内容更新敏感可降到 1 hour；部署后已有自动 purge，4 小时也可接受）
+- **Browser TTL**: 5 minutes
 
-> 注意 HTML 浏览缓存与部署频率的取舍：4-hour 缓存的访客在部署后最多继续看旧页面 4 小时。
+> 2026-12-10 实测：无论是本规则的 Browser TTL，还是 Zone 级「Browser Cache TTL」，
+> 都不会改写源站 GitHub Pages 下发的 `Cache-Control: max-age=600`，
+> 浏览器仍按 10 分钟缓存。真正生效的是第 2 节的 `html-browser-5m` 响应头转换规则，
+> 本规则只负责边缘缓存 4 小时。
 
-## 2. Response Header Transform Rule（加 immutable）
+## 2. Response Header Transform Rule（改写响应头）
 
-**Rules → Transform Rules → Modify Response Header**：
+**Rules → Transform Rules → Modify Response Header**，需要两条规则：
+
+### 规则 A：带 hash 资产加 immutable
 
 - **When**: `http.request.uri.path matches "^/_next/static/"`
 - **Then**: Set static
@@ -55,6 +60,18 @@ Service Worker 文件如果被浏览器强缓存 4 小时，SW 版本更新会�
   - Value: `public, max-age=31536000, immutable`
 
 `immutable` 可阻止浏览器在刷新页面对带 hash 资产做条件重验证（304 往返全免）。
+
+### 规则 B：HTML 浏览器缓存压到 5 分钟
+
+- **When**: `(not http.request.uri.path contains ".") and (not starts_with(http.request.uri.path, "/api/"))`
+- **Then**:
+  - Set static `Cache-Control` = `public, max-age=300`
+  - Remove static `Expires`
+
+这是「推送后访客仍看到旧页面」的真正解法：Cloudflare 的 purge 清的是边缘节点，
+清不到访客浏览器里那份 HTML。源站 GitHub Pages 默认给 HTML 下发 600 秒缓存，
+且实测 Cache Rules 的 Browser TTL 不会改写它，只能靠响应头转换强制覆盖。
+排除 `/api/` 是为了不干扰互动接口自身的 `no-store` 策略。
 
 ## 3. Speed 开关
 
@@ -118,10 +135,19 @@ Cloudflare 同时下发 A/AAAA。国内部分运营商/省份的 IPv6 到 Cloudf
 
 - [ ] `curl -sSI https://blog.xinchengp.cn/_next/static/chunks/<某个JS>.js` → `Cache-Control: public, max-age=31536000, immutable`，`cf-cache-status: HIT`
 - [ ] `curl -sSI https://blog.xinchengp.cn/sw.js` → 浏览器缓存 ≤ 10 分钟
-- [ ] `curl -sSI https://blog.xinchengp.cn/` → HTML 仍为 4 小时（或新设定值）
+- [ ] `curl -sSI https://blog.xinchengp.cn/` → `Cache-Control: public, max-age=300`，且不再返回 `Expires`
+- [ ] `curl -sSI https://blog.xinchengp.cn/` → `cf-cache-status` 为 `HIT`（部署 purge 后首次为 `MISS`，属正常）
 - [ ] 部署一次 → Actions 日志里 `[purge] ... purge 成功`
 - [ ] DevTools → Network → 弱网 3G 回访任意页面 → 大部分请求来自 disk cache / Service Worker
 - [ ] 慢设备访问 `/cdn-cgi/trace` 对比 colo / ip 字段
+
+**仍然看到旧页面时按顺序排查**：
+
+1. 浏览器本地：`Ctrl+F5` 强刷，或用无痕窗口；DevTools → Network 勾选 Disable cache。
+2. 边缘缓存：`curl -sSI` 看 `cf-cache-status`，若为 `HIT` 且内容旧，说明部署后的 purge 没执行成功。
+3. purge 凭据：仓库 Settings → Secrets 确认 `CLOUDFLARE_ZONE_ID`、`CLOUDFLARE_API_TOKEN` 已配置，
+   再查 Actions 日志里有没有 `[purge] ... 成功`；未配置时脚本会静默跳过，不影响部署。
+4. 单页手动刷新：Cloudflare 面板 Caching → Configuration → Purge Cache → Custom Purge，填完整 URL。
 
 ## 9. 已完成（无需再配置的代码侧优化备忘）
 

@@ -284,7 +284,7 @@ interface CategoryPieChartProps {
 const CategoryPieChart: React.FC<CategoryPieChartProps> = ({ categories }) => {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  // 颜色配置（排除天依蓝 #66ccff，只给洛天依分类使用）
+  // 颜色配置（统一调色板，按分类数量循环取色）
   const colors = [
     '#9966ff', '#ff66cc', '#ff9966', '#66ff99',
     '#ff6666', '#ffcc66', '#cc66ff', '#ff9999', '#99ff99', '#ffff99'
@@ -305,14 +305,12 @@ const CategoryPieChart: React.FC<CategoryPieChartProps> = ({ categories }) => {
   // 计算总数
   const totalCount = sortedData.reduce((sum, item) => sum + item.count, 0);
 
-  // 为数据添加颜色，洛天依分类锁定为天依蓝 (#66ccff)
+  // 为数据分配颜色（统一使用调色板循环）
   const dataWithColor = sortedData.map((item, index) => {
-    // 洛天依分类使用天依蓝
-    const isLuotianyi = item.name === '洛天依';
     return {
       ...item,
       label: item.name,
-      color: isLuotianyi ? '#66ccff' : colors[index % colors.length],
+      color: colors[index % colors.length],
     };
   });
 

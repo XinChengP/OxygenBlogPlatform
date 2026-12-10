@@ -82,10 +82,8 @@ const RECENT_UPDATE_RE = /最近更新|更新过|最近改|改动过/;
 /** 文章分类 → 索引脚本生成的分类清单 id 后缀（与 scripts/index-blog.mjs 保持一致） */
 const CATEGORY_SLUGS = {
   技术: 'tech',
-  学习: 'study',
-  生活: 'life',
   随笔: 'essay',
-  洛天依: 'tianyi',
+  整活: 'zhenghuo',
 };
 
 /** 浏览去重明细保留天数（每日 cron 清理） */

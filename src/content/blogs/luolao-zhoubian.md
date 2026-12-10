@@ -2,7 +2,7 @@
 title: "洛佬の周边"
 date: "2026-05-13"
 updatedAt: "2026-10-28"
-category: "洛天依"
+category: "整活"
 tags: ["洛天依", "VOCALOID", "周边"]
 excerpt: "我の洛佬时尚小花瓶们"
 author: "歆橙"

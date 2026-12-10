@@ -2,7 +2,7 @@
 title: "机械的心率带动血肉的共鸣"
 date: "2026-07-21"
 updatedAt: "2026-09-08"
-category: "洛天依"
+category: "随笔"
 tags: ["洛天依", "VOCALOID", "周边", "演唱会"]
 excerpt: "————记首次去演唱会"
 author: "歆橙"

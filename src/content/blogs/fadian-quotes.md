@@ -2,7 +2,7 @@
 title: 对洛佬の发癫语录
 date: '2025-11-16'
 updatedAt: '2026-07-21'
-category: 生活
+category: 整活
 tags: ["洛天依", "VOCALOID", "发癫"]
 excerpt: 华风夏韵，洛水天依
 author: 歆橙

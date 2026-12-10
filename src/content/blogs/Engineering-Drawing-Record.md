@@ -2,7 +2,7 @@
 title: "论期末周还要画图纸这件事"
 date: "2026-06-22"
 updatedAt: "2026-07-08"
-category: "学习"
+category: "随笔"
 author: 歆橙
 language: "zh-CN"
 tags: ["日常", "期末", "工程测绘", "机械", "机械制图"]

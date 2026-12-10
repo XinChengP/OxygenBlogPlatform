@@ -339,12 +339,14 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                               className="w-full h-full object-cover"
                             />
                           </div>
-                          <div className="absolute top-3 left-3">
+                          <div className="absolute top-3 left-3 flex items-center gap-2">
                             {post.pinned && (
                               <span className="bg-primary text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}
+                            {/* 分类角标：与固定封面卡片一致；占位图里的分类文字会被随机封面盖住，必须单独浮层展示 */}
+                            <span className="bg-primary/95 text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg">{post.category}</span>
                           </div>
                           <div className="absolute top-3 right-3 flex items-center gap-1.5">
                             {/* 浏览量角标：互动接口可用且已返回数据时才出现 */}

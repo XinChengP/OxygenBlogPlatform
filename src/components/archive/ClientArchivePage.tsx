@@ -1198,7 +1198,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                               </div>
                             ) : (
                               <div
-                                className="relative bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center"
+                                className="relative overflow-hidden bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center"
                                 style={{ height: coverHeight }}
                               >
                                 {/* 底层兜底：渐变 + 书本图标，随机封面加载失败时露出 */}

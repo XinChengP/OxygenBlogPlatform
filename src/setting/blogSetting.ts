@@ -1,5 +1,5 @@
 //你想配置的分类类别
-export const categories = ["all", "技术", "学习", "生活", "随笔", "洛天依"];
+export const categories = ["all", "技术", "随笔", "整活"];
 
 /*
   无封面文章的随机封面（列表页、归档页、详情页共用）。

@@ -3,7 +3,7 @@ title: "博客崩溃纪实（迫真）"
 date: "2026-06-20"
 updatedAt: "2026-06-21"
 author: 歆橙
-category: "生活"
+category: "整活"
 tags: ["发癫","贴吧","博客", "崩溃", "这集神了", "神在哪里", "原神启动！", "禁止自娱自乐", "你都把话说完了我们说什么", "是啊，说什么", "再三隆"]
 excerpt: "能想出这么写博客的也是这辈子有了"
 coverImage: "/Blogabout/blogs-crash-diary/cover.jpg"

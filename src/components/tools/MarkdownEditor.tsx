@@ -1361,13 +1361,13 @@ seoDescription: "${blogMetadata.seoDescription}"
         .substring(0, 50);
     };
 
-    // 准备临时元数据用于编辑 - 标题和摘要默认为空，分类默认为"洛天依"
+    // 准备临时元数据用于编辑 - 标题和摘要默认为空，分类默认为"随笔"
     const generatedMetadata = {
       ...blogMetadata,
       title: '', // 标题默认为空
       excerpt: '', // 摘要默认为空
       tags: extractedTags.length > 0 ? extractedTags : blogMetadata.tags,
-      category: '洛天依', // 分类默认为"洛天依"
+      category: '随笔', // 分类默认为"随笔"（已移除洛天依分类，随笔是最通用的默认项）
       date: blogMetadata.date || new Date().toISOString().split('T')[0],
       readTime: calculateReadingTime(content),
       author: blogMetadata.author || '歆橙',

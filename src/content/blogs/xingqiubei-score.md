@@ -2,7 +2,7 @@
 title: "星球卑 简谱"
 date: "2025-11-24"
 author: 歆橙
-category: "洛天依"
+category: "技术"
 tags: ["洛天依", "简谱", "星球卑", "VOCALOID", "分享"]
 excerpt: "我们每个人都是漫天星辰中不突出但又最特别的那一颗小星星，不要自卑，只是其他人离你太远看不见你的闪光点"
 coverImage: "/Blogabout/Xingqiubei/cover.webp"

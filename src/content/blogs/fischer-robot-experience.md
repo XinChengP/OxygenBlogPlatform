@@ -2,7 +2,7 @@
 title: "慧鱼机器人心得"
 date: "2026-07-08"
 updatedAt: "2026-09-08"
-category: "学习"
+category: "技术"
 author: 歆橙
 language: "zh-CN"
 tags: ["夏令营", "慧鱼机器人", "心得"]
