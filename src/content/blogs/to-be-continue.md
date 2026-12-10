@@ -38,7 +38,7 @@ language: "zh-CN"
 
 ## 尾
 
-&emsp;&emsp;听首歌吧。“悟已往之不谏，知来者之可追”，总是要朝前看的，未来也会像封面那样绚丽而又不确定的，对吧
+&emsp;&emsp;听首歌吧。“悟已往之不谏，知来者之可追”，总是要朝前看的，未来也会像封面那样绚丽而又多彩的，对吧
 
 <iframe 
   src="//player.bilibili.com/player.html?isOutside=true&aid=584147439&bvid=BV1Z64y1F7o5&cid=222945282&p=1" 
