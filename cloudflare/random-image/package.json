@@ -1,0 +1,20 @@
+{
+  "name": "blog-random-image",
+  "version": "1.0.0",
+  "private": true,
+  "description": "博客画廊随机图 API（Cloudflare Worker）：按图库文件夹范围随机返回一张图",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "start": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.68.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261207.1": true,
+    "esbuild@0.28.2": true
+  }
+}

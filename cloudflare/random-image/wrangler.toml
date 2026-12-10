@@ -1,0 +1,30 @@
+#:schema node_modules/wrangler/config-schema.json
+#
+# 随机图 API（blog-random-image）的 Cloudflare Workers 配置
+#
+# 与 cloudflare/interactions、cloudflare/twikoo、cloudflare/gallery-assets 保持
+# 同一套目录习惯：独立 Worker、独立部署，互不影响升级。
+# 数据源是图床的 https://img.xinchengp.cn/manifest.json，本 Worker 无存储、无绑定。
+
+name = "blog-random-image"
+main = "src/index.js"
+
+# 纯标准 Web API 实现（fetch / crypto / Cache API），无需 nodejs_compat。
+compatibility_date = "2026-09-23"
+
+# 与图床同域名：img.xinchengp.cn 的 Custom Domain 挂在 gallery-assets Worker 上，
+# /thumbs/*、/large/* 已由更具体的 Workers Route 分片到 gallery-thumbs / gallery-large；
+# /random/* 同理被本 Worker 接管，随机图链接与图片地址同域（https://img.xinchengp.cn/random/heng）。
+# 生效前提：img.xinchengp.cn 在 Cloudflare 上处于已代理（橙色云）状态。
+[[routes]]
+# 精确路由：全库随机（不带 scope）的裸路径 /random
+pattern = "img.xinchengp.cn/random"
+zone_name = "xinchengp.cn"
+
+[[routes]]
+# 通配路由：/random/{scope}
+pattern = "img.xinchengp.cn/random/*"
+zone_name = "xinchengp.cn"
+
+[dev]
+port = 8788 # 避开 interactions 的 8787，两个 Worker 可同时本地起

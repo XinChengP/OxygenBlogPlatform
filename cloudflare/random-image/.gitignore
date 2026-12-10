@@ -1,0 +1,6 @@
+# 依赖与本地构建产物
+node_modules/
+.wrangler/
+
+# npm lockfile 与本目录依赖树绑定，不同环境解析可能不同（与 twikoo、interactions 目录一致），不入库
+package-lock.json
