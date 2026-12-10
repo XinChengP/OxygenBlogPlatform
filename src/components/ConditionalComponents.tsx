@@ -11,15 +11,20 @@ const Lantern = dynamic(() => import('./Lantern'), { ssr: false });
 // 使用 React.memo 减少不必要的渲染
 export default React.memo(function ConditionalComponents() {
   const pathname = usePathname();
-  const [showLanterns, setShowLanterns] = useState(false);
+  const [lantern, setLantern] = useState<{ show: boolean; text: string }>({
+    show: false,
+    text: '年味渐浓',
+  });
 
-  // 显示灯笼（根据农历日期：北方小年到元宵节期间）
+  // 显示灯笼（根据农历日期：腊八到元宵节期间）
   // 农历库只在客户端按需加载，不进入首屏依赖图
   useEffect(() => {
     let cancelled = false;
     import('@/utils/lunarDateUtils')
-      .then(({ isLanternDisplayPeriod }) => {
-        if (!cancelled) setShowLanterns(isLanternDisplayPeriod());
+      .then(({ isLanternDisplayPeriod, getLanternText }) => {
+        if (!cancelled) {
+          setLantern({ show: isLanternDisplayPeriod(), text: getLanternText() });
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -35,7 +40,9 @@ export default React.memo(function ConditionalComponents() {
   return (
     <>
       {/* 红灯笼组件 - 后台页面不显示 */}
-      {showLanterns && !pathname.startsWith('/admin') && <Lantern text="新春快乐" enabled={true} />}
+      {lantern.show && !pathname.startsWith('/admin') && (
+        <Lantern text={lantern.text} enabled={true} />
+      )}
       {/* ScrollToTop 组件 - 除首页外所有页面显示 - 后台页面不显示 */}
       {showScrollToTop && !pathname.startsWith('/admin') && <ScrollToTop />}
     </>
