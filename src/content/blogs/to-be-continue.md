@@ -1,9 +1,9 @@
 ---
-title: "To be continue"
+title: "To be continue..."
 date: "2026-12-10"
 category: "随笔"
-tags: ["未完待续"]
-excerpt: "未完待续……"
+tags: ["随笔"]
+excerpt: "未来尚未到来，过去早已过去"
 author: "歆橙"
 language: "zh-CN"
 ---
@@ -38,7 +38,7 @@ language: "zh-CN"
 
 ## 尾
 
-&emsp;&emsp;听首歌吧。“悟已往之不谏，知来者之可追”，总是要朝前看的，不是吗
+&emsp;&emsp;听首歌吧。“悟已往之不谏，知来者之可追”，总是要朝前看的，未来也会像封面那样绚丽而又不确定的，对吧
 
 <iframe 
   src="//player.bilibili.com/player.html?isOutside=true&aid=584147439&bvid=BV1Z64y1F7o5&cid=222945282&p=1" 
