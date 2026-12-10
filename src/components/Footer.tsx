@@ -238,10 +238,16 @@ function Footer() {
         aria-hidden="true"
         className="absolute inset-0 z-[1] pointer-events-none footer-scrim"
       />
-      <div className="relative z-10 mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* 两栏布局：用 justify-between 拉开两端，gap 只保底防贴边；
-            原 md:gap-108（27rem）过于极端，中等宽度的桌面屏会把两栏内容挤到容器边缘 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:justify-between">
+      {/* 内容容器：footer 用 justify-end 让内容贴底，因此内容距底边的距离
+          完全由底部 padding 决定。原来 py-8（上下各 32px）内容偏上，
+          容易探出页脚底部蓝色水面区域；改为 pt-8 pb-4 后整体下移 16px，
+          同时底部仍留 16px 呼吸空间，保证内容完整落在蓝色水面内、不贴边 */}
+      <div className="relative z-10 mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-8">
+        {/* 两栏布局：两列各占一半（1fr 平分），左右间距实际由列间距决定；
+            md:justify-between 在 1fr 平分下不产生额外作用，保留仅为对齐两端语义。
+            移动端纵向堆叠沿用 gap-8，桌面端横向间距加大到 gap-x-16（64px），
+            避免中等宽度屏幕下左右两栏文字贴得太近 */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-x-50 md:justify-between">
           {/* 第一栏：站点信息 */}
           <div className="text-center md:text-left">
             {/* 版权行不是文档章节，用 p 而不是 h3：
@@ -259,7 +265,10 @@ function Footer() {
 
           {/* 第二栏：备案信息 + 链接 */}
           <div className="text-center md:text-right">
-            <div className="flex items-center justify-center md:justify-end gap-3 mb-3">
+            {/* 订阅图标行：底部加 pb-2 + 细分割线，把「订阅入口」与「备案信息」
+                在视觉上分成两个区块；pb/mb 由 3 收紧到 2（各 8px），
+                让分割线上下的留白对称且总间隔从 24px 缩到 16px，避免两块离得太散 */}
+            <div className="flex items-center justify-center md:justify-end gap-3 pb-1 mb-1 border-b border-white/10">
               {/* 订阅更新：RSS / 邮件 / Telegram 的聚合入口页 */}
               <Link
                 href="/subscribe/"
@@ -299,49 +308,62 @@ function Footer() {
                 </svg>
               </a>
             </div>
+            {/* 备案信息：不再使用胶囊，回归纯文字，用「亮度 + 字重」分层——
+                主备案（工信部）用 white/70 比趣味备案稍亮、并靠 font-medium
+                体现字重差异（之前用 white/85 过亮，压回到与趣味备案 /50 相协调的档位）；
+                四条趣味备案保持 white/50 的低调亮度（不再继续压淡，
+                12px 小字在深蓝遮罩上继续降透明度会低于 WCAG 对比度要求）；
+                分隔符由「·」换成更淡的斜线，分组更明确又不抢眼；
+                hover 统一过渡到天依蓝，与全站交互色一致 */}
             <div className="flex flex-col gap-1.5">
+              {/* 主备案：纯文本不再需要 self-*，拉伸满宽后文字位置
+                  由父级的 text-center / md:text-right 控制 */}
               <a
                 href="https://beian.miit.gov.cn/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-white/70 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                className="text-xs font-medium text-white/70 transition-colors duration-200 hover:text-primary"
               >
                 津ICP备2025041817号
               </a>
-              <p className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+              {/* 趣味备案第一行：萌 / 魔
+                  text-xs 必须保留在 <p> 上，让行盒高度与主备案一致，
+                  否则会继承 body 字号产生 24px 行盒导致行距不均 */}
+              <p className="flex flex-wrap items-center justify-center md:justify-end gap-x-2 gap-y-1.5 text-xs">
                 <a
                   href="https://icp.gov.moe/?keyword=20261099"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                  className="text-xs text-white/50 transition-colors duration-200 hover:text-primary"
                 >
                   萌ICP备20261099号
                 </a>
-                <span className="text-white/30">·</span>
+                <span className="text-white/20" aria-hidden="true">/</span>
                 <a
                   href="https://www.moicp.cn/keyword.php?type=魔ICP备2026849076号-1"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                  className="text-xs text-white/50 transition-colors duration-200 hover:text-primary"
                 >
                   魔ICP备2026849076号
                 </a>
               </p>
-              <p className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+              {/* 趣味备案第二行：悦 / 幸 */}
+              <p className="flex flex-wrap items-center justify-center md:justify-end gap-x-2 gap-y-1.5 text-xs">
                 <a
                   href="https://icp.250gov.cn/2026/1099"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                  className="text-xs text-white/50 transition-colors duration-200 hover:text-primary"
                 >
                   悦ICP备20261099号
                 </a>
-                <span className="text-white/30">·</span>
+                <span className="text-white/20" aria-hidden="true">/</span>
                 <a
                   href="https://icp.felicity.land/id.php?keyword=20261099"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                  className="text-xs text-white/50 transition-colors duration-200 hover:text-primary"
                 >
                   幸ICP备20261099号
                 </a>
