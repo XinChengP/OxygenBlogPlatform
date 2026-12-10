@@ -21,6 +21,12 @@ declare module '@/setting/blogSetting' {
     url: string;
     description: string;
   };
+
+  // 无封面文章的随机封面（列表/归档/详情共用）
+  // 注意：本声明会遮蔽真实模块，blogSetting.ts 新增导出时必须同步补到这里
+  export const RANDOM_COVER_BASE: string;
+  export type RandomCoverSize = "thumb" | "large";
+  export function getRandomCoverUrl(postKey: string, size?: RandomCoverSize): string;
 }
 
 declare module '@/hooks/useBackgroundStyle' {
