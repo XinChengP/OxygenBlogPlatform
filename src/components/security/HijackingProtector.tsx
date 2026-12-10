@@ -153,7 +153,10 @@ function escapeIframe(): void {
         text-align: center;
         padding: 20px;
       ">
-        <h1 style="color: #ff4444; margin-bottom: 20px;">⚠️ 安全警告</h1>
+        <h1 style="color: #ff4444; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          安全警告
+        </h1>
         <p style="font-size: 18px; margin-bottom: 15px;">检测到页面被嵌入到未授权的第三方网站中</p>
         <p style="font-size: 14px; color: #ccc; margin-bottom: 30px;">
           这可能是钓鱼攻击或恶意劫持，建议直接访问官方网站

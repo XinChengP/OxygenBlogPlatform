@@ -324,17 +324,28 @@ function Footer() {
                   rel="noopener noreferrer"
                   className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
                 >
-                  魔ICP备2026849076号-1
+                  魔ICP备2026849076号
                 </a>
               </p>
-              <a
-                href="https://icp.250gov.cn/2026/1099"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
-              >
-                悦ICP备20261099号
-              </a>
+              <p className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                <a
+                  href="https://icp.250gov.cn/2026/1099"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                >
+                  悦ICP备20261099号
+                </a>
+                <span className="text-white/30">·</span>
+                <a
+                  href="https://icp.felicity.land/id.php?keyword=20261099"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-white/50 hover:text-white transition-colors duration-200 underline-offset-4 hover:underline"
+                >
+                  幸ICP备20261099号
+                </a>
+              </p>
             </div>
           </div>
         </div>

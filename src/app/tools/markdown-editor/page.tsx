@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import BackgroundLayer from '@/components/BackgroundLayer';
 import PageHeader from '@/components/ui/PageHeader';
 import { trackToolView } from '@/components/Analytics';
+import { Sparkles } from 'lucide-react';
 
 
 
@@ -94,8 +95,9 @@ export default function MarkdownEditorPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.3 }}
         >
-          <h2 className={`text-2xl font-semibold mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-            ✨ 功能特性
+          <h2 className={`flex items-center gap-2 text-2xl font-semibold mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+            <Sparkles className="h-6 w-6 text-primary" strokeWidth={1.8} aria-hidden="true" />
+            功能特性
           </h2>
           <div className="grid md:grid-cols-2 gap-6">
             <div>

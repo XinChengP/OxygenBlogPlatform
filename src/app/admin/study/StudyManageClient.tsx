@@ -39,6 +39,7 @@ import {
   clearMaimemoToken,
 } from '@/actions/studyLogActions';
 import { pushToGitHub } from '@/actions/githubActions';
+import { STUDY_MOOD_META } from '@/components/study/studyMood';
 
 /**
  * 学习打卡管理客户端组件
@@ -56,20 +57,10 @@ interface StudyManageClientProps {
   initialMaimemo: MaimemoStats | null;
 }
 
-/** 心情选项 */
-const MOOD_OPTIONS: Array<{ value: StudyMood; label: string }> = [
-  { value: 'great', label: '🤩 超有状态' },
-  { value: 'good', label: '😊 状态不错' },
-  { value: 'normal', label: '🙂 一般般' },
-  { value: 'hard', label: '😮‍💨 有点吃力' },
-];
-
-const MOOD_EMOJI: Record<StudyMood, string> = {
-  great: '🤩',
-  good: '😊',
-  normal: '🙂',
-  hard: '😮‍💨',
-};
+/** 心情选项（原生 select 无法渲染图标，只保留文字） */
+const MOOD_OPTIONS: Array<{ value: StudyMood; label: string }> = (
+  Object.keys(STUDY_MOOD_META) as StudyMood[]
+).map(value => ({ value, label: STUDY_MOOD_META[value].label }));
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -582,6 +573,7 @@ export default function StudyManageClient({
           <div className="space-y-3">
             {logs.map(log => {
               const dayTotal = stats.dayMinutes[log.date] || 0;
+              const MoodIcon = log.mood ? STUDY_MOOD_META[log.mood].icon : null;
               return (
                 <div
                   key={log.date}
@@ -596,7 +588,9 @@ export default function StudyManageClient({
                       <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
                         {formatDateLabel(log.date)}
                       </span>
-                      {log.mood && <span aria-hidden>{MOOD_EMOJI[log.mood]}</span>}
+                      {log.mood && MoodIcon && (
+                        <MoodIcon className="h-4 w-4 text-gray-500" strokeWidth={1.8} aria-hidden="true" />
+                      )}
                       {log.subjects.map(subject => (
                         <span
                           key={subject.name}

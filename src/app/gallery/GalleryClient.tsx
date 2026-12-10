@@ -14,7 +14,7 @@ import ImagePreview from './components/ImagePreview';
 import { useBackgroundStyle } from '../../hooks/useBackgroundStyle';
 import { live2dEventEmitter, Live2DEvents, emitLive2DEvent } from '../../utils/live2dEventEmitter';
 import { Live2DMessageHelper } from '../../utils/live2dMessageManager';
-import { ArrowRight, X, RefreshCw } from 'lucide-react';
+import { ArrowRight, Images, X, RefreshCw } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 
 // 画廊客户端组件属性
@@ -690,7 +690,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5 }}
           >
-            <p className="text-5xl mb-5">🖼️</p>
+            <Images className="mx-auto mb-5 block h-14 w-14 text-muted-foreground/50" strokeWidth={1.2} aria-hidden="true" />
             <h3 className="text-lg font-semibold text-foreground mb-2">本展区暂无展品</h3>
             <p className="text-muted-foreground text-sm mb-6">策展人正在布展中，先去别的展区逛逛吧</p>
             <button

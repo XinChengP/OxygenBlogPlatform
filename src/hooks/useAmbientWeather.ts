@@ -16,6 +16,19 @@
  */
 
 import { useEffect, useState } from 'react';
+import {
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  Moon,
+  Snowflake,
+  Sun,
+  ThermometerSnowflake,
+  ThermometerSun,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
 import type { WeatherKind } from '@/setting/live2dMessages';
 
 export interface Live2DWeather {
@@ -31,8 +44,8 @@ export interface Live2DWeather {
   isDay: boolean;
   /** 归一化后的天气类型，对应 WeatherMessages 的键 */
   kind: WeatherKind;
-  /** 展示用 emoji */
-  icon: string;
+  /** 对应的 Lucide 天气图标 */
+  icon: LucideIcon;
   /** 抓取时间戳 */
   fetchedAt: number;
 }
@@ -41,17 +54,17 @@ const CACHE_KEY = 'live2d-weather:v1';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 6000;
 
-const WEATHER_ICONS: Record<WeatherKind, string> = {
-  rain: '🌧️',
-  snow: '❄️',
-  storm: '⛈️',
-  fog: '🌫️',
-  hot: '🥵',
-  cold: '🥶',
-  clear: '☀️',
-  cloudy: '☁️',
-  night: '🌙',
-  wind: '💨',
+const WEATHER_ICONS: Record<WeatherKind, LucideIcon> = {
+  rain: CloudRain,
+  snow: Snowflake,
+  storm: CloudLightning,
+  fog: CloudFog,
+  hot: ThermometerSun,
+  cold: ThermometerSnowflake,
+  clear: Sun,
+  cloudy: Cloud,
+  night: Moon,
+  wind: Wind,
 };
 
 function isMobileDevice(): boolean {

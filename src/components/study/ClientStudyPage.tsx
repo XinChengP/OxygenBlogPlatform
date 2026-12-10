@@ -8,9 +8,10 @@ import DeferredMount from '@/components/core/DeferredMount';
 import HeatmapCalendar from './HeatmapCalendar';
 import StudyTrendChart from './StudyTrendChart';
 import { containerVariants } from '@/utils/animationVariants';
-import type { StudyLog, StudyStats, StudyMood } from '@/types/studyLog';
+import type { StudyLog, StudyStats } from '@/types/studyLog';
 import type { MaimemoStats } from '@/types/maimemo';
 import MaimemoCard from './MaimemoCard';
+import { STUDY_MOOD_META } from './studyMood';
 
 /**
  * 学习打卡页面（客户端）
@@ -40,14 +41,6 @@ interface ClientStudyPageProps {
   /** 墨墨背单词数据快照（未同步时为 null，不展示卡片） */
   maimemoStats?: MaimemoStats | null;
 }
-
-/** 心情对应的表情与文案 */
-const MOOD_CONFIG: Record<StudyMood, { emoji: string; label: string }> = {
-  great: { emoji: '🤩', label: '超有状态' },
-  good: { emoji: '😊', label: '状态不错' },
-  normal: { emoji: '🙂', label: '一般般' },
-  hard: { emoji: '😮‍💨', label: '有点吃力' },
-};
 
 const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -370,7 +363,8 @@ export default function ClientStudyPage({ logs, stats, maimemoStats }: ClientStu
               <div className="space-y-4">
                 {logs.map(log => {
                   const dayTotal = stats.dayMinutes[log.date] || 0;
-                  const mood = log.mood ? MOOD_CONFIG[log.mood] : null;
+                  const mood = log.mood ? STUDY_MOOD_META[log.mood] : null;
+                  const MoodIcon = mood?.icon;
 
                   return (
                     <article
@@ -398,12 +392,12 @@ export default function ClientStudyPage({ logs, stats, maimemoStats }: ClientStu
                             )}
                           </div>
                         </div>
-                        {mood && (
+                        {mood && MoodIcon && (
                           <span
                             title={mood.label}
                             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-card border border-border text-sm"
                           >
-                            <span aria-hidden>{mood.emoji}</span>
+                            <MoodIcon className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
                             <span className="text-xs text-muted-foreground">{mood.label}</span>
                           </span>
                         )}

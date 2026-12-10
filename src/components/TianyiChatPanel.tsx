@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Send, X } from 'lucide-react';
+import { FileText, House, Loader2, Music2, Send, StickyNote, Wrench, X, type LucideIcon } from 'lucide-react';
 
 import live2dMessageManager from '@/utils/live2dMessageManager';
 import { getAssetPath } from '@/utils/assetUtils';
@@ -68,11 +68,11 @@ function isKunMeme(text: string): boolean {
 }
 
 /** 来源类型的图标与标签 */
-const SOURCE_TYPE_META: Record<string, { icon: string; label: string }> = {
-  blog: { icon: '📄', label: '文章' },
-  moment: { icon: '📝', label: '动态' },
-  changelog: { icon: '🛠️', label: '更新日志' },
-  site: { icon: '🏠', label: '站点' },
+const SOURCE_TYPE_META: Record<string, { icon: LucideIcon; label: string }> = {
+  blog: { icon: FileText, label: '文章' },
+  moment: { icon: StickyNote, label: '动态' },
+  changelog: { icon: Wrench, label: '更新日志' },
+  site: { icon: House, label: '站点' },
 };
 
 interface TianyiChatPanelProps {
@@ -339,7 +339,7 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
       {/* 头部 */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/40">
         <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-          <span aria-hidden="true">🎶</span>
+          <Music2 className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} aria-hidden="true" />
           问天依
         </span>
         <button
@@ -390,6 +390,7 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {uniqueSources.map((source) => {
                         const typeMeta = SOURCE_TYPE_META[source.type ?? 'blog'] ?? SOURCE_TYPE_META.blog;
+                        const TypeIcon = typeMeta.icon;
                         return (
                           <Link
                             key={source.url}
@@ -398,7 +399,7 @@ export default function TianyiChatPanel({ onClose }: TianyiChatPanelProps) {
                             className="inline-flex items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10
                                        px-2 py-0.5 text-[10px] text-primary hover:bg-primary/20 transition-colors"
                           >
-                            <span aria-hidden="true">{typeMeta.icon}</span>
+                            <TypeIcon className="h-3 w-3 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                             {source.title}
                           </Link>
                         );

@@ -20,7 +20,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Check, ExternalLink, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Copy, Check, ExternalLink, ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { copyToClipboard } from '@/utils/clipboard';
 import { Live2DMessageHelper } from '@/utils/live2dMessageManager';
 import { getAssetPath } from '@/utils/assetUtils';
@@ -356,8 +356,9 @@ export default function RedirectNotice({
         </div>
 
         {/* 底部安全提示 */}
-        <p className="mt-5 text-center text-xs text-muted-foreground/80">
-          🛡️ 小提醒：陌生站点别随手填账号密码，钱包和头发都要护住～
+        <p className="mt-5 flex items-center justify-center gap-1 text-center text-xs text-muted-foreground/80">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          小提醒：陌生站点别随手填账号密码，钱包和头发都要护住～
         </p>
       </div>
     </div>

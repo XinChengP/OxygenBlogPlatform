@@ -9,6 +9,20 @@
  */
 
 import type { ProcessedAudioItem } from '@/types/music';
+import {
+  CalendarDays,
+  Citrus,
+  Dices,
+  Headphones,
+  Infinity as InfinityIcon,
+  Music2,
+  ScrollText,
+  SkipBack,
+  Sprout,
+  Timer,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react';
 
 /** 一局题目数量；曲库不足时会自动缩减 */
 export const QUESTIONS_PER_GAME = 10;
@@ -69,7 +83,7 @@ export interface GuessModeConfig {
   id: GuessMode;
   label: string;
   description: string;
-  icon: string;
+  icon: LucideIcon;
   rules: readonly string[];
 }
 
@@ -78,49 +92,49 @@ export const GUESS_MODES: readonly GuessModeConfig[] = [
     id: 'classic',
     label: '经典听歌',
     description: '听 5 秒副歌片段，猜出这首歌',
-    icon: '🎧',
+    icon: Headphones,
     rules: ['10 题一局', '副歌 5 秒', '4 选 1', '不限时'],
   },
   {
     id: 'intro',
     label: '前奏挑战',
     description: '只听开头 8 秒，还能认出来吗',
-    icon: '⏮️',
+    icon: SkipBack,
     rules: ['10 题一局', '前奏 8 秒', '4 选 1', '不限时'],
   },
   {
     id: 'lyrics',
     label: '歌词猜歌',
     description: '看一句随机歌词，猜出这首歌',
-    icon: '📝',
+    icon: ScrollText,
     rules: ['10 题一局', '看歌词', '4 选 1', '不限时'],
   },
   {
     id: 'mixed',
     label: '综合挑战',
     description: '听歌、歌词随机出题',
-    icon: '🎲',
+    icon: Dices,
     rules: ['10 题一局', '随机题型', '4 选 1', '不限时'],
   },
   {
     id: 'timed',
     label: '限时挑战',
     description: '每题 15 秒，答得越快加分越多',
-    icon: '⏱️',
+    icon: Timer,
     rules: ['10 题一局', '每题 15 秒', '4 选 1', '速度加分'],
   },
   {
     id: 'daily',
     label: '每日挑战',
     description: '全站同一套题，每天零点刷新',
-    icon: '📅',
+    icon: CalendarDays,
     rules: ['每天一局', '10 题', '全站同题', '次日刷新'],
   },
   {
     id: 'endless',
     label: '无尽挑战',
     description: '答错即结束，看你能连对多少首',
-    icon: '♾️',
+    icon: InfinityIcon,
     rules: ['答错即结束', '连对计分', '记录最长连对', '不限时'],
   },
 ];
@@ -134,7 +148,7 @@ export function getGuessModeConfig(mode: GuessMode): GuessModeConfig {
 export interface GuessRank {
   title: string;
   comment: string;
-  emoji: string;
+  icon: LucideIcon;
 }
 
 /** Fisher-Yates 洗牌，返回新数组，不改动入参 */
@@ -384,34 +398,34 @@ export function getRankTitle(correct: number, total: number): GuessRank {
     return {
       title: '天依本依',
       comment: '这题库怕不是你出的吧',
-      emoji: '🏆',
+      icon: Trophy,
     };
   }
   if (ratio >= 0.8) {
     return {
       title: '资深锦依卫',
       comment: '平时没少单曲循环',
-      emoji: '🎵',
+      icon: Music2,
     };
   }
   if (ratio >= 0.6) {
     return {
       title: '曲库常客',
       comment: '一半是熟悉的味道',
-      emoji: '🎧',
+      icon: Headphones,
     };
   }
   if (ratio >= 0.3) {
     return {
       title: '路人听众',
       comment: '有几首确实耳熟',
-      emoji: '🌱',
+      icon: Sprout,
     };
   }
   return {
     title: '下次一定',
     comment: '天依说她不认识你（bushi）',
-    emoji: '🍊',
+    icon: Citrus,
   };
 }
 
@@ -426,33 +440,33 @@ export function getEndlessRankTitle(streak: number): GuessRank {
     return {
       title: '天依本依',
       comment: '这已经不是猜歌，是背歌单了',
-      emoji: '🏆',
+      icon: Trophy,
     };
   }
   if (streak >= 20) {
     return {
       title: '资深锦依卫',
       comment: '曲库在你脑子里跑了一圈',
-      emoji: '🎵',
+      icon: Music2,
     };
   }
   if (streak >= 10) {
     return {
       title: '曲库常客',
       comment: '十连对起步，稳',
-      emoji: '🎧',
+      icon: Headphones,
     };
   }
   if (streak >= 5) {
     return {
       title: '路人听众',
       comment: '已经能认出几首了',
-      emoji: '🌱',
+      icon: Sprout,
     };
   }
   return {
     title: '下次一定',
     comment: '再来一次，这次先听清楚',
-    emoji: '🍊',
+    icon: Citrus,
   };
 }

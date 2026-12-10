@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import Link from 'next/link';
 import { motion, useMotionValue, animate } from 'framer-motion';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
-import { Pin, Clock, BookOpen, Calendar } from 'lucide-react';
+import { Pin, Clock, BookOpen, Calendar, SearchX } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import ManifestImage from '@/components/core/ManifestImage';
 import { getRandomCoverUrl } from '@/setting/blogSetting';
@@ -1475,7 +1475,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
               </div>
             ) : (
               <div className="text-center py-12">
-                <div className="text-4xl mb-4">🔍</div>
+                <SearchX className="mx-auto mb-4 h-10 w-10 text-muted-foreground/50" strokeWidth={1.5} aria-hidden="true" />
                 <h3 className="text-lg font-semibold text-foreground mb-2">
                   暂无相关文章
                 </h3>

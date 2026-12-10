@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Circle, CheckCircle, AlertCircle, StickyNote, Bell } from 'lucide-react';
+import { Circle, CheckCircle, AlertCircle, StickyNote, Bell, PartyPopper } from 'lucide-react';
 import type { TodoItem, TodoConfig } from '@/types/todo';
 import {
   formatTodoDueDate,
@@ -177,10 +177,14 @@ export default function TodoWidget({ config }: TodoWidgetProps) {
       {totalCount > 0 && (
         <div className="mt-4 pt-3 border-t border-border/30">
           <p className="text-xs text-muted-foreground text-center">
-            {completedCount === totalCount 
-              ? '🎉 所有待办已完成！' 
-              : `还有 ${pendingCount} 项待办等待完成${overdueCount > 0 ? `，其中 ${overdueCount} 项已逾期` : ''}`
-            }
+            {completedCount === totalCount ? (
+              <span className="inline-flex items-center justify-center gap-1">
+                <PartyPopper className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} aria-hidden="true" />
+                所有待办已完成！
+              </span>
+            ) : (
+              `还有 ${pendingCount} 项待办等待完成${overdueCount > 0 ? `，其中 ${overdueCount} 项已逾期` : ''}`
+            )}
           </p>
         </div>
       )}

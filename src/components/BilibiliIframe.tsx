@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Tv } from 'lucide-react';
 
 interface BilibiliIframeProps {
   src: string;
@@ -35,7 +36,7 @@ export default function BilibiliIframe({
       <div className={`my-8 rounded-xl overflow-hidden shadow-lg bg-gray-100 dark:bg-gray-800 ${className}`}>
         <div className="w-full h-64 md:h-96 flex items-center justify-center text-center p-8">
           <div className="space-y-4">
-            <div className="text-4xl">📺</div>
+            <Tv className="mx-auto h-10 w-10 text-gray-400" strokeWidth={1.5} aria-hidden="true" />
             <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">视频加载失败</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">B站视频暂时无法加载，请刷新页面重试</p>
             <a

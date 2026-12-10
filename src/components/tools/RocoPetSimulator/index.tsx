@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Palette, TriangleAlert } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { copyToClipboard as copyTextToClipboard } from '@/utils/clipboard';
 import {
@@ -1365,8 +1366,9 @@ export default function RocoPetSimulator() {
               }}
               className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-orange-500 text-white text-[10px] flex items-center justify-center"
               title="切换外观"
+              aria-label="切换外观"
             >
-              🎨
+              <Palette className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -2563,7 +2565,10 @@ export default function RocoPetSimulator() {
                 />
               </div>
               {totalMagic > 16 && (
-                <p className="text-red-500 text-sm text-center mt-2">⚠️ 魔力值超限</p>
+                <p className="mt-2 flex items-center justify-center gap-1 text-sm text-red-500">
+                  <TriangleAlert className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                  魔力值超限
+                </p>
               )}
             </div>
 

@@ -272,6 +272,48 @@ interface DrawOptions {
   qrCanvas: HTMLCanvasElement | null;
 }
 
+/**
+ * 无封面时在占位区绘制 Lucide flower 线稿
+ *
+ * Canvas 渲染不了 React 图标，这里直接复用 lucide-react 的路径数据，
+ * 保持与站内其它位置一致的线性风格；24×24 坐标系按目标尺寸缩放。
+ */
+function drawFlowerPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const paths = [
+    'M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5',
+    'M12 7.5V9',
+    'M7.5 12H9',
+    'M16.5 12H15',
+    'M12 16.5V15',
+    'm8 8 1.88 1.88',
+    'M14.12 9.88 16 8',
+    'm8 16 1.88-1.88',
+    'M14.12 14.12 16 16',
+  ];
+
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const center = new Path2D();
+  center.arc(12, 12, 3, 0, Math.PI * 2);
+  ctx.stroke(center);
+  for (const d of paths) {
+    ctx.stroke(new Path2D(d));
+  }
+
+  ctx.restore();
+}
+
 function drawCard(canvas: HTMLCanvasElement, options: DrawOptions): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -330,12 +372,7 @@ function drawCard(canvas: HTMLCanvasElement, options: DrawOptions): void {
     ph.addColorStop(1, '#bae6fd');
     ctx.fillStyle = ph;
     ctx.fillRect(cover.x, cover.y, cover.w, cover.h);
-    ctx.font = `72px ${FONT_FAMILY}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🌸', cover.x + cover.w / 2, cover.y + cover.h / 2);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
+    drawFlowerPlaceholder(ctx, cover.x + cover.w / 2, cover.y + cover.h / 2, 72);
   }
   ctx.restore();
 

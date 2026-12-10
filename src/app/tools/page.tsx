@@ -20,6 +20,8 @@ import {
   ListChecks,
   Film,
   Wrench,
+  ArrowUpRight,
+  ArrowRight,
   type LucideIcon,
 } from 'lucide-react';
 import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW, MOTION_STAGGER } from '@/utils/motion';
@@ -123,7 +125,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
           className={primaryClass}
         >
           <span>前往仓库</span>
-          <span>↗</span>
+          <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
         </a>
       );
     }
@@ -133,7 +135,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
         {/* 主按钮：站内路由跳转 */}
         <Link href={tool.path!} className={primaryClass}>
           <span>立即使用</span>
-          <span>→</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
         </Link>
         {/* 次按钮：配置了源码仓库地址才显示「前往仓库」，样式与主按钮一致 */}
         {tool.repoUrl && (
@@ -148,7 +150,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
             className={primaryClass}
           >
             <span>前往仓库</span>
-            <span aria-hidden="true">↗</span>
+            <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
           </a>
         )}
       </>

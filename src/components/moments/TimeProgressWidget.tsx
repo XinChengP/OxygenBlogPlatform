@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { CalendarDays, CalendarRange, Moon, Sun, type LucideIcon } from 'lucide-react';
 
 /**
  * 时光轴/进度条小组件
@@ -81,20 +82,20 @@ export default function TimeProgressWidget() {
   const ProgressBar = ({ 
     label, 
     progress, 
-    icon, 
+    icon: Icon, 
     color 
   }: { 
     label: string; 
     progress: number; 
-    icon: string; 
+    icon: LucideIcon; 
     color: string; 
   }) => (
     <div className="mb-6 group">
       {/* 标签和百分比显示 */}
       <div className="flex justify-between items-center mb-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-muted text-foreground group-hover:bg-primary/20 transition-all duration-300">
-            <span className="text-lg">{icon}</span>
+          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-muted text-foreground group-hover:bg-primary/20 group-hover:text-primary transition-all duration-300">
+            <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
           </div>
           <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors duration-300">{label}</span>
         </div>
@@ -128,25 +129,25 @@ export default function TimeProgressWidget() {
         <ProgressBar
           label="年进度"
           progress={yearProgress}
-          icon="📅"
+          icon={CalendarDays}
           color="#66ccff"
         />
         <ProgressBar
           label="月进度"
           progress={monthProgress}
-          icon="🌙"
+          icon={Moon}
           color="#06b6d4"
         />
         <ProgressBar
           label="周进度"
           progress={weekProgress}
-          icon="📆"
+          icon={CalendarRange}
           color="#3b82f6"
         />
         <ProgressBar
           label="日进度"
           progress={dayProgress}
-          icon="☀️"
+          icon={Sun}
           color="#f59e0b"
         />
       </div>

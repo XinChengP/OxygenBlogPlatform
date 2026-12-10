@@ -5,7 +5,7 @@ import { useTheme } from 'next-themes';
 import { motion } from 'framer-motion';
 import { categories } from '@/setting/blogSetting';
 import { ClipboardIcon } from '@heroicons/react/24/outline';
-import { Palette, Search, FileText, Download, Upload, Maximize2, Type, Eye, SpellCheck, BarChart3, Image as ImageIcon } from 'lucide-react';
+import { Palette, Search, FileText, Download, Upload, Maximize2, Type, Eye, SpellCheck, BarChart3, Image as ImageIcon, SquareCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { safeMarkdownToHtml } from '@/utils/safeMarked';
 import { copyToClipboard } from '@/utils/clipboard';
@@ -51,7 +51,7 @@ interface BlogMetadata {
 }
 
 interface ToolbarButtonProps {
-  icon: string;
+  icon: React.ReactNode;
   title: string;
   onClick: () => void;
   variant?: 'primary' | 'secondary' | 'success' | 'danger';
@@ -925,7 +925,7 @@ export default function MarkdownEditor({
     list: [
       { id: 'unorderedList', icon: '•', title: '无序列表', action: () => handleToolbarAction('- ', '') },
       { id: 'orderedList', icon: '1.', title: '有序列表', action: () => handleToolbarAction('1. ', '') },
-      { id: 'taskList', icon: '☐', title: '任务列表', action: () => handleToolbarAction('- [ ] ', '') },
+      { id: 'taskList', icon: <SquareCheck className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />, title: '任务列表', action: () => handleToolbarAction('- [ ] ', '') },
       { id: 'quote', icon: '> ', title: '引用', action: () => handleToolbarAction('> ', '') },
     ],
     media: [

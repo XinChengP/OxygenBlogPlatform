@@ -351,6 +351,7 @@ export default function GuessSongGame() {
   useBodyScrollLock(showExitConfirm);
 
   const modeConfig = getGuessModeConfig(mode);
+  const ModeIcon = modeConfig.icon;
   const modeStats = getModeStats(stats, mode);
 
   const startTokenRef = useRef(0);
@@ -1104,6 +1105,7 @@ export default function GuessSongGame() {
         : getRankTitle(answeredCorrectCount, totalQuestions),
     [mode, answeredCorrectCount, totalQuestions]
   );
+  const RankIcon = rank.icon;
 
   // 今日每日挑战记录；用于菜单提示与「练习局」判定
   const dailyRecord = useMemo(() => getTodayDailyRecord(stats), [stats]);
@@ -1181,6 +1183,7 @@ export default function GuessSongGame() {
                   <div className="grid grid-cols-2 gap-2">
                     {GUESS_MODES.map((item, itemIndex) => {
                       const active = item.id === mode;
+                      const ItemIcon = item.icon;
                       // 模式数是奇数时，最后一张卡片横跨两列，避免出现半行空位
                       const isLastOdd =
                         GUESS_MODES.length % 2 === 1 &&
@@ -1209,7 +1212,7 @@ export default function GuessSongGame() {
                             )}
                             aria-hidden="true"
                           >
-                            {item.icon}
+                            <ItemIcon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                           </span>
                           <span className="min-w-0 pr-2">
                             <span className="block text-xs font-semibold text-foreground">
@@ -1431,11 +1434,14 @@ export default function GuessSongGame() {
             >
               {/* 左：题面（音频/歌词/封面）与播放控制 */}
               <div className="flex min-h-[300px] flex-col items-center rounded-xl border border-border/50 bg-gradient-to-b from-primary/[0.06] to-transparent p-2 text-center sm:min-h-[360px] sm:p-3">
-                <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
-                  {modeConfig.icon} {modeConfig.label} ·{' '}
-                  {mode === 'endless'
-                    ? `第 ${index + 1} 题`
-                    : `第 ${index + 1} / ${questions.length} 题`}
+                <div className="flex items-center justify-center gap-1 text-[11px] font-medium tracking-wide text-muted-foreground">
+                  <ModeIcon className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+                  <span>
+                    {modeConfig.label} ·{' '}
+                    {mode === 'endless'
+                      ? `第 ${index + 1} 题`
+                      : `第 ${index + 1} / ${questions.length} 题`}
+                  </span>
                 </div>
 
                 <div className="flex w-full flex-1 flex-col items-center justify-center py-1">
@@ -1746,8 +1752,8 @@ export default function GuessSongGame() {
               </div>
             </div>
 
-            <div className="mt-4 text-4xl drop-shadow-[0_4px_10px_rgba(15,40,90,0.2)]" aria-hidden="true">
-              {rank.emoji}
+            <div className="mt-4 text-primary drop-shadow-[0_4px_10px_rgba(15,40,90,0.2)]" aria-hidden="true">
+              <RankIcon className="h-10 w-10" strokeWidth={1.5} />
             </div>
             <h2 className="mt-1 font-heading text-2xl font-bold text-foreground">
               {rank.title}
@@ -1755,7 +1761,7 @@ export default function GuessSongGame() {
             <p className="mt-1 text-sm text-muted-foreground">{rank.comment}</p>
 
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-              <span aria-hidden="true">{modeConfig.icon}</span>
+              <ModeIcon className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               {modeConfig.label}
             </div>
 

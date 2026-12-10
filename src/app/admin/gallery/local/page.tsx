@@ -941,7 +941,7 @@ export default function LocalGalleryPage() {
             ? 'bg-gray-800/50 border border-gray-700/50'
             : 'bg-white/70 border border-gray-200/50'
         } shadow-lg`}>
-          <div className="text-6xl mb-4">🖼️</div>
+          <ImageIcon className="mx-auto mb-4 h-16 w-16 opacity-40" strokeWidth={1.2} aria-hidden="true" />
           <h3 className={`text-lg font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
             暂无图片
           </h3>

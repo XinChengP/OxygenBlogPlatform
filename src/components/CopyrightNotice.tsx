@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { copyrightConfig, getCCLicenseInfo, type CCLicenseType } from '../setting/blogSetting';
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
+import { BookOpen } from 'lucide-react';
 
 /**
  * 版权声明组件属性接口
@@ -69,7 +70,7 @@ export default function CopyrightNotice({
       {reference && reference.length > 0 && (
         <div className="mb-5 p-4 bg-primary/5 rounded-2xl border border-primary/15">
           <h4 className="text-sm font-medium text-primary mb-3 flex items-center gap-2">
-            <span className="text-base">📖</span>
+            <BookOpen className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             <span>Reference</span>
           </h4>
           
