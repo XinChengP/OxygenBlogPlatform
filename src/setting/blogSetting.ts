@@ -1,5 +1,30 @@
 //你想配置的分类类别
 export const categories = ["all", "技术", "学习", "生活", "随笔", "洛天依"];
+
+/*
+  无封面文章的随机封面（列表页、归档页、详情页共用）。
+  随机图 API（blog-random-image Worker）会 302 到随机横屏壁纸的尺寸变体：
+  所有封面位置统一用大图（1600 宽 WebP）——缩略图 640 宽在列表卡片上偏糊，
+  大图的请求成本可以接受；只有大图缺失（如动图）时才回退原图。
+  不带 seed 请求 = 每次真随机（每次文档加载换一批封面）；同一文档内切换路由时
+  浏览器复用已加载的同 URL 图片，所以翻页不会闪变。
+*/
+export const RANDOM_COVER_BASE = "https://img.xinchengp.cn/random/heng";
+
+/** 随机封面尺寸：统一用大图（详情页头图与卡片共用同一张图，只是显示大小不同） */
+export type RandomCoverSize = "thumb" | "large";
+
+/**
+  带文章标识的随机封面地址。
+
+  为什么要带 c=slug：同页多张无封面卡片若请求同一个 URL，浏览器会把并发的
+  相同请求合并成一次网络事务，所有卡片共享同一个 302 结果——大家抽出同一张图。
+  附上文章独有的 slug 后各卡片 URL 不同，各自独立请求、各自随机。
+  Worker 忽略多余参数，不影响随机行为。
+*/
+export function getRandomCoverUrl(postKey: string, size: RandomCoverSize = "large"): string {
+  return `${RANDOM_COVER_BASE}?c=${encodeURIComponent(postKey)}&size=${size}`;
+}
 // CC协议类型(无需改动)
 export type CCLicenseType =
   | "CC BY" //允许他人分享和改编作品，甚至商业使用

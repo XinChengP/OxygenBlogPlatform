@@ -41,6 +41,7 @@ import {
 import { getResponsiveImageEntry } from '@/utils/blogResponsiveImage';
 import { useResponsiveImageFallback } from '@/hooks/useResponsiveImageFallback';
 import { useArticleViews } from '@/hooks/useArticleViews';
+import { getRandomCoverUrl } from '@/setting/blogSetting';
 import ArticleViewCount from '@/components/blogs/ArticleViewCount';
 import { saveReadingProgress, getReadingProgress } from '@/utils/readingProgress';
 
@@ -684,7 +685,7 @@ export default function ClientBlogDetail({
           {/* 文章头部信息 */}
           <header className="mb-10">
             {/* 封面图片 */}
-            {blog.coverImage && (
+            {blog.coverImage ? (
               <div className="mb-6 rounded-2xl overflow-hidden shadow-2xl">
                 <img
                   // 变体失败后重建元素并丢弃 srcset，改用 src 原图
@@ -699,6 +700,19 @@ export default function ClientBlogDetail({
                   alt={blog.title}
                   decoding="async"
                   fetchPriority="high"
+                  className="w-full h-64 md:h-96 object-cover transform hover:scale-105 transition-transform duration-500"
+                />
+              </div>
+            ) : (
+              /* 无封面文章：随机图 API 的大图变体（1600 宽 WebP，不拉原图）；
+                 加载失败时整块隐藏，避免留下空白封面区 */
+              <div className="mb-6 rounded-2xl overflow-hidden shadow-2xl">
+                <img
+                  src={getRandomCoverUrl(blog.slug, 'large')}
+                  alt={blog.title}
+                  decoding="async"
+                  fetchPriority="high"
+                  onError={(e) => { const el = e.currentTarget.parentElement; if (el) el.style.display = 'none'; }}
                   className="w-full h-64 md:h-96 object-cover transform hover:scale-105 transition-transform duration-500"
                 />
               </div>

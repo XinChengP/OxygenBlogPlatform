@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MOTION_DISTANCE, MOTION_DURATION } from '@/utils/motion';
-import { categories } from '@/setting/blogSetting';
+import { categories, getRandomCoverUrl } from '@/setting/blogSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { getAssetPath } from '@/utils/assetUtils';
 import ManifestImage from '@/components/core/ManifestImage';
@@ -318,6 +318,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                         </div>
                       ) : (
                         <div className="relative h-48 sm:h-56 overflow-hidden bg-gradient-to-br from-primary/10 via-primary/5 to-transparent dark:from-primary/20 dark:via-primary/10 dark:to-transparent">
+                          {/* 底层兜底占位：随机封面加载失败时露出 */}
                           <div className="absolute inset-0 flex items-center justify-center">
                             <div className="text-center space-y-3">
                               <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto bg-primary/20 dark:bg-primary/30 rounded-full flex items-center justify-center backdrop-blur-sm">
@@ -325,6 +326,18 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                               </div>
                               <div className="text-xs sm:text-sm text-muted-foreground font-medium">{post.category}</div>
                             </div>
+                          </div>
+                          {/* 随机封面：悬停缩放与固定封面一致；加载失败时隐藏，露出下层兜底占位 */}
+                          <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+                            <img
+                              src={getRandomCoverUrl(post.slug)}
+                              alt=""
+                              loading={index === 0 ? 'eager' : 'lazy'}
+                              fetchPriority={index === 0 ? 'high' : 'auto'}
+                              decoding="async"
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              className="w-full h-full object-cover"
+                            />
                           </div>
                           <div className="absolute top-3 left-3">
                             {post.pinned && (

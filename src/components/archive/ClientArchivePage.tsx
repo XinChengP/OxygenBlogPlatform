@@ -7,6 +7,7 @@ import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { Pin, Clock, BookOpen, Calendar } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import ManifestImage from '@/components/core/ManifestImage';
+import { getRandomCoverUrl } from '@/setting/blogSetting';
 import { Live2DMessageHelper } from '@/utils/live2dMessageManager';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
@@ -1200,8 +1201,21 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                                 className="relative bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center"
                                 style={{ height: coverHeight }}
                               >
+                                {/* 底层兜底：渐变 + 书本图标，随机封面加载失败时露出 */}
                                 <BookOpen className="w-6 h-6 md:w-8 md:h-8 text-muted-foreground/40" />
-                                <span className="absolute bottom-1.5 left-2 md:bottom-2 md:left-3 flex items-center gap-1 text-[8px] md:text-[10px] text-muted-foreground">
+                                {/* 随机封面：悬停缩放与固定封面一致；加载失败时隐藏 */}
+                                <img
+                                  src={getRandomCoverUrl(post.slug)}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  draggable={false}
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                />
+                                {/* 底部压暗渐变 + 日期：与固定封面同处理，保证随机图上依然可读 */}
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                                <span className="absolute bottom-1.5 left-2 md:bottom-2 md:left-3 flex items-center gap-1 text-[8px] md:text-[10px] text-white/80">
                                   <Calendar className="w-2.5 h-2.5 md:w-3 md:h-3" />
                                   {dateText}
                                 </span>
