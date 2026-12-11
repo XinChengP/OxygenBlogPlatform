@@ -27,6 +27,7 @@ import { EndWord } from '../../../setting/blogSetting';
 import { useBackgroundStyle } from '../../../hooks/useBackgroundStyle';
 import { useTheme } from 'next-themes';
 import { Live2DMessageHelper } from '../../../utils/live2dMessageManager';
+import { EasterEggMessages } from '@/setting/live2dMessages';
 import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW } from '../../../utils/motion';
 import { trackArticleView } from '../../../components/Analytics';
 import { copyToClipboard } from '@/utils/clipboard';
@@ -253,6 +254,18 @@ function SeriesBar({
 }
 
 /**
+ * 不显示时效性说明的系列。
+ * 扒谱等内容属于分享型资料，不会因时间推移而过时，无需提示。
+ */
+const AGE_NOTICE_EXCLUDED_SERIES = ['扒谱'];
+
+/**
+ * 不显示时效性说明的标签。
+ * 洛天依相关文章多为分享型内容，同样无需时效提示。
+ */
+const AGE_NOTICE_EXCLUDED_TAGS = ['洛天依'];
+
+/**
  * 博客详情客户端组件
  * 
  * 功能特点：
@@ -301,13 +314,9 @@ export default function ClientBlogDetail({
   const [readProgress, setReadProgress] = useState(0);
   /*
     可恢复的上次阅读进度（null 表示没有值得提示的记录）。
-    两个用途：
-    1. 触发洛天依气泡提醒（桌面端，气泡可点击跳回）；
-    2. 在元信息栏渲染一个 inline 的「续读 N%」入口（移动端不加载看板娘，靠它兜底）。
+    用于在元信息栏渲染一个 inline 的「续读 N%」入口（移动端不加载看板娘，靠它兜底）。
   */
   const [resumePercent, setResumePercent] = useState<number | null>(null);
-  // 是否已经排了「上次读到 N%」气泡：隐藏文章彩蛋要等它播完再放
-  const [resumePromptPending, setResumePromptPending] = useState(false);
   // 浏览量：元信息栏共享同一份状态（页面只发起一次请求）
   const { views } = useArticleViews(blog.slug);
   const articleImagesRef = useRef<PreviewImage[]>([]);
@@ -425,6 +434,11 @@ export default function ClientBlogDetail({
   
   const articleAgeInfo = calculateArticleAge();
 
+  // 命中的系列或标签不显示时效性说明（如扒谱、洛天依相关分享）
+  const excludedFromAgeNotice =
+    AGE_NOTICE_EXCLUDED_SERIES.includes(blog.series ?? '') ||
+    blog.tags.some((tag) => AGE_NOTICE_EXCLUDED_TAGS.includes(tag));
+
   // 图片点击处理 - 使用 useCallback 稳定引用，避免不必要的重新渲染
   const handleImageClick = useCallback((image: PreviewImage) => {
     setLightboxImage(image);
@@ -539,19 +553,18 @@ export default function ClientBlogDetail({
   useEffect(() => {
     // frontmatter 标记了 hidden 的文章（不出现在列表/搜索/归档里，只能直接链接打开）
     if (!blog.hidden) return;
-
     /*
-      有「上次读到 N%」提示时（气泡停留 8 秒）等它播完再放彩蛋：
-      彩蛋优先级 10，会进入彩蛋模式并屏蔽普通消息，两者同一时刻触发时续读提示会被吞掉，
-      读者既看不到百分比，也失去点击跳回的入口。
+      文章专属彩蛋与隐藏彩蛋同为最高优先级、同在 2 秒后触发：
+      两条同时到会互相打断，只有后一条可见。命中专属彩蛋时让给它，避免白弹。
     */
-    const delay = resumePromptPending ? 11000 : 2000;
+    if (EasterEggMessages.ARTICLE[blog.slug]) return;
+
     const timer = setTimeout(() => {
       Live2DMessageHelper.showHiddenTagEasterEgg();
-    }, delay);
+    }, 2000);
 
     return () => clearTimeout(timer);
-  }, [blog.hidden, resumePromptPending]);
+  }, [blog.hidden, blog.slug]);
 
   // 特定文章专属彩蛋消息（按 slug 匹配，无配置时静默跳过）
   useEffect(() => {
@@ -594,32 +607,15 @@ export default function ClientBlogDetail({
   }, []);
 
   /*
-    续读提醒：由洛天依在气泡里说出来，不再单独浮一张卡片。
-    气泡本身可点击（动作回调传进消息管理器），点击即跳回上次位置。
-    只在页面还停在顶部附近时提示——读者已经读起来了就没必要打扰。
+    读取上次阅读进度，提供元信息栏的「续读 N%」入口。
   */
   useEffect(() => {
     if (!mounted) return;
 
-    const saved = getReadingProgress(blog.slug);
-    if (saved === null) return;
-
-    setResumePercent(saved);
-
-    // 已经滚过一段距离（说明正在读）就不弹提醒，但保留元信息栏的续读入口
-    if (window.scrollY > 200) return;
-
-    // 告诉隐藏文章彩蛋：有续读提示要播，让它错开时间
-    setResumePromptPending(true);
-
-    const timer = setTimeout(() => {
-      Live2DMessageHelper.showResumeReadingMessage(saved, () => {
-        jumpToReadingProgress(saved);
-      });
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [mounted, blog.slug, jumpToReadingProgress]);
+    // 必须连 null 一起写回：从有进度的文章切到没有进度的文章时，
+    // 直接 return 会让上一篇的「续读 N%」残留在新文章上。
+    setResumePercent(getReadingProgress(blog.slug));
+  }, [mounted, blog.slug]);
 
   // 清理 iframe 资源 - 防止页面切换时的脚本错误
   useEffect(() => {
@@ -793,8 +789,7 @@ export default function ClientBlogDetail({
               )}
               {/*
                 续读入口：与元信息同一行，不额外占版面。
-                调到记录位置后 readProgress 会超过它，入口自动消失；
-                移动端没有看板娘气泡，这里就是唯一的续读入口。
+                调到记录位置后 readProgress 会超过它，入口自动消失。
               */}
               {resumePercent !== null && readProgress < resumePercent && (
                 <>
@@ -813,8 +808,8 @@ export default function ClientBlogDetail({
               )}
             </motion.div>
             
-            {/* 文章时效性说明 - 仅技术分类显示 */}
-            {articleAgeInfo && blog.category === '技术' && (
+            {/* 文章时效性说明 - 仅技术分类显示，豁免系列/标签除外 */}
+            {articleAgeInfo && blog.category === '技术' && !excludedFromAgeNotice && (
               <motion.div 
                 className={`mt-4 mb-8 p-4 rounded-2xl backdrop-blur-sm border ${
                   articleAgeInfo.type === 'warning' 

@@ -43,14 +43,16 @@ export class Live2DContextTracker {
   // 滚动通知节流时间戳，避免每次 scroll 事件都通知所有 handler
   private lastScrollNotifyTime: number = 0;
   private readonly SCROLL_NOTIFY_INTERVAL = 500;
-  // 保存被包装前的 history.pushState，destroy 时还原，避免污染全局
+  // 保存被包装前的 history.pushState / replaceState，destroy 时还原，避免污染全局
   private originalPushState: typeof history.pushState | null = null;
+  private originalReplaceState: typeof history.replaceState | null = null;
   private isDestroyed = false;
   // 保存绑定后的监听器，destroy 时才真正移除（匿名函数无法移除）
   private activityListeners: Array<{ type: string; handler: EventListener }> = [];
   private scrollHandler: (() => void) | null = null;
   private popStateHandler: (() => void) | null = null;
   private pushStateHandler: ((...args: Parameters<typeof history.pushState>) => void) | null = null;
+  private replaceStateHandler: ((...args: Parameters<typeof history.replaceState>) => void) | null = null;
   // 活动计时器重置节流：鼠标移动不必每帧 clear/set 定时器
   private lastActivityResetTime = 0;
 
@@ -113,13 +115,31 @@ export class Live2DContextTracker {
     this.popStateHandler = () => this.onPageChange();
     window.addEventListener('popstate', this.popStateHandler);
 
-    // 监听路由变化（Next.js）：包装 pushState，destroy 时还原
+    // 监听路由变化（Next.js）：包装 pushState / replaceState，destroy 时还原
+    /*
+      只在路径真正变化时刷新页面上下文：
+      replaceState 也常用于同页查询参数（如画廊分类），那种情况不能把
+      timeOnPage 归零，否则「停留时长」永远攒不起来。
+    */
+    const handleHistoryCall = (original: () => void) => {
+      const previousPath = window.location.pathname;
+      original();
+      if (window.location.pathname !== previousPath) {
+        this.onPageChange();
+      }
+    };
+
     this.originalPushState = history.pushState;
     this.pushStateHandler = (...args) => {
-      this.originalPushState!.apply(history, args);
-      this.onPageChange();
+      handleHistoryCall(() => this.originalPushState!.apply(history, args));
     };
     history.pushState = this.pushStateHandler;
+
+    this.originalReplaceState = history.replaceState;
+    this.replaceStateHandler = (...args) => {
+      handleHistoryCall(() => this.originalReplaceState!.apply(history, args));
+    };
+    history.replaceState = this.replaceStateHandler;
   }
 
   private startTimers(): void {
@@ -278,11 +298,17 @@ export class Live2DContextTracker {
       clearInterval(this.timeContextTimer);
       this.timeContextTimer = null;
     }
-    // 还原被包装的 history.pushState，避免污染全局
+    // 还原被包装的 history.pushState / replaceState，避免污染全局
     if (typeof window !== 'undefined' && this.originalPushState) {
       history.pushState = this.originalPushState;
       this.originalPushState = null;
     }
+    if (typeof window !== 'undefined' && this.originalReplaceState) {
+      history.replaceState = this.originalReplaceState;
+      this.originalReplaceState = null;
+    }
+    this.pushStateHandler = null;
+    this.replaceStateHandler = null;
     this.handlers.clear();
     this.scrollSamples = [];
     this.recentPageChanges = [];

@@ -105,6 +105,19 @@ function setupLive2DMessageSystem(_basePath: string, signal: AbortSignal): void 
   signal.addEventListener('abort', () => clearTimeout(timeoutId));
 }
 
+/**
+ * 自带页面欢迎语的页面。
+ * 画廊 / 个人动态 / 开发日志由各自的页面组件在挂载时立即发欢迎语，
+ * 全局的「首次加载」与「站内跳转」问候必须跳过，否则同一句欢迎会播两遍。
+ */
+const SELF_MANAGED_VISIT_PAGES = new Set(['画廊页面', '个人动态', '开发日志']);
+
+/**
+ * 自带欢迎语的子页面路径（页面类型仍归到「工具页面」等大类，
+ * 但欢迎语由页面组件自己发，全局问候需跳过）。
+ */
+const SELF_MANAGED_VISIT_PATHS = ['/tools/roco-team'];
+
 export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fadeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -322,6 +335,20 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     };
   }, [updateMessage]);
 
+  // 管理器主动收起气泡（悬停离开、换页清理旧页消息）时同步清空 React 侧状态
+  useEffect(() => {
+    live2dMessageManager.setHideHandler(() => {
+      setMessage('');
+      setMessageAction(null);
+      setMessageOpacity(0);
+      if (fadeTimeoutRef.current) {
+        clearTimeout(fadeTimeoutRef.current);
+        fadeTimeoutRef.current = null;
+      }
+    });
+    return () => live2dMessageManager.setHideHandler(null);
+  }, []);
+
   /**
    * 气泡点击：执行消息附带的动作并立刻收起气泡。
    * 先清空动作再执行，防止收起动画期间重复点击触发两次滚动。
@@ -343,6 +370,13 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
         clearTimeout(fadeTimeoutRef.current);
         fadeTimeoutRef.current = null;
       }
+      /*
+        同步清掉管理器里的状态：首页/后台/404 会把气泡内容清空，
+        但单例里的「显示中」与彩蛋模式不会跟着结束——不重置的话，
+        几秒内跳回可见页面时，新页面的问候会被这团看不见的消息吞掉或延后。
+      */
+      live2dMessageManager.hideMessage(0, 10);
+      live2dMessageManager.clearMessageQueue();
     }
   }, [hidden]);
 
@@ -418,6 +452,18 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     Live2DMessageHelper.showSmartPageMessage(page);
   }, [getCurrentPageInfo]);
 
+  /** 当前页面是否自带欢迎语：是的话全局的首次/跳转问候都要让路 */
+  const isSelfManagedVisitPage = useCallback(() => {
+    if (typeof window === 'undefined') return false;
+    const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (SELF_MANAGED_VISIT_PATHS.some(
+      (path) => normalized === path || normalized.startsWith(`${path}/`)
+    )) {
+      return true;
+    }
+    return SELF_MANAGED_VISIT_PAGES.has(getCurrentPageInfo().page);
+  }, [getCurrentPageInfo]);
+
   /** 是否文章详情页（兼容 trailingSlash 带来的结尾斜杠差异） */
   const isArticlePath = useCallback((path: string) => {
     const normalized = path.replace(/\/+$/, '');
@@ -464,12 +510,20 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
   // 首次加载：3 秒后按「节日 → 时间问候 / 页面欢迎」智能问候
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    /*
+      只问候首次落地的页面：
+      - 3 秒内已经跳走，交给站内跳转逻辑，避免用新页面的名字补一句旧页面的问候；
+      - 画廊 / 动态 / 日志 / 洛克王国模拟器由页面组件自己发欢迎语，这里跳过以免重复。
+    */
+    const initialPath = window.location.pathname;
     const timer = setTimeout(() => {
+      if (window.location.pathname !== initialPath) return;
+      if (isSelfManagedVisitPage()) return;
       lastPageMessageTimeRef.current = Date.now();
       showSmartPageMessage();
     }, 3000);
     return () => clearTimeout(timer);
-  }, [showSmartPageMessage]);
+  }, [showSmartPageMessage, isSelfManagedVisitPage]);
 
   /*
     站内跳转：换页面后补一句该页面的欢迎语。
@@ -484,16 +538,30 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     }
     if (prevPathnameRef.current === pathname) return;
     prevPathnameRef.current = pathname;
+
+    /*
+      新页面没有立即发消息时，旧页面的大彩蛋会留在气泡里继续阻塞新页面；
+      在这里主动收掉。新页面已经显示了自己的消息时，管理器按路径判定为
+      同页消息，不会误伤。
+    */
+    live2dMessageManager.dropStalePageState();
+
     if (isMobileDevice) return;
 
     const timer = setTimeout(() => {
+      /*
+        先取页面再判重：画廊 / 动态 / 日志 / 洛克王国模拟器的页面组件
+        已经在挂载时欢迎过，全局这里再补一次就是同一句文案播两遍。
+        跳过时也不写 lastPageMessageTimeRef，让之后跳到其它页面仍能正常补欢迎语。
+      */
+      if (isSelfManagedVisitPage()) return;
       if (Date.now() - lastPageMessageTimeRef.current < 60000) return;
       lastPageMessageTimeRef.current = Date.now();
       const { page } = getCurrentPageInfo();
       Live2DMessageHelper.showPageMessage(page);
     }, 3000);
     return () => clearTimeout(timer);
-  }, [pathname, isMobileDevice, getCurrentPageInfo]);
+  }, [pathname, isMobileDevice, getCurrentPageInfo, isSelfManagedVisitPage]);
 
   const handleThemeChange = useCallback((event: any) => {
     if (!event.data) return;
@@ -504,6 +572,15 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
     (window as any).__lastThemeChangeTime = now;
     Live2DMessageHelper.showThemeMessage(newTheme as 'light' | 'dark' | 'system');
   }, []);
+
+  /*
+    停留时长按「本页」计算：文案是「你已经在这里停留了 X 分钟」，
+    不随路由重置的话，刚切到的新页面可能立刻被说成停留了半小时。
+  */
+  useEffect(() => {
+    pageStartTimeRef.current = Date.now();
+    stayTimeShownRef.current = new Set();
+  }, [pathname]);
 
   useEffect(() => {
     if (isMobileDevice) return;

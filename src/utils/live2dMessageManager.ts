@@ -9,7 +9,6 @@ import {
   WelcomeMessages,
   TimeMessages,
   ReadingMessages,
-  ResumeReadingMessages,
   ThemeMessages,
   MusicMessages,
   CopyMessages,
@@ -25,18 +24,24 @@ import {
   getPageMessageConfig,
   getHolidayMessageConfig,
   renderMessageTemplate,
-  getContextAwareMessageConfig
+  getContextAwareMessageConfig,
+  type MessageConfig
 } from '../setting/live2dMessages';
 import { live2dContextTracker, type BehaviorContext } from './live2dContextTracker';
 
 class Live2DMessageManager {
   private static instance: Live2DMessageManager;
   private isInitialized = false;
-  // 队列条目可携带一个点击动作：气泡被点击时执行（仅「继续阅读」这类可交互消息使用）
+  // 队列条目可携带一个点击动作：气泡被点击时执行
   // queuedAt 用于丢弃排队过久的陈旧消息：连续悬停时队列会堆满早就过时的提示
-  private messageQueue: Array<{message: string, duration: number, priority: number, action?: () => void, queuedAt: number}> = [];
+  // path 记录入队页面：换页后，旧页面排队的消息不应在新页面冒出来
+  private messageQueue: Array<{message: string, duration: number, priority: number, action?: () => void, queuedAt: number, path: string}> = [];
   private isDisplayingMessage = false;
   private currentTimeout: NodeJS.Timeout | null = null;
+  // 当前消息所属页面：换页后据此判断旧页面的消息是否已经过时
+  private currentMessagePath = '';
+  // React 侧注册的气泡收起回调：hideMessage 只改管理器状态的话，气泡会一直挂到自然到期
+  private hideHandler: (() => void) | null = null;
   private lastMessage = '';
   private lastMessageTime = 0;
   private readonly MESSAGE_COOLDOWN = 500; // 消息冷却时间（毫秒）
@@ -63,6 +68,19 @@ class Live2DMessageManager {
   // 性能优化：将关键词集合提取为类级别常量，避免每次调用时重新创建
   private static readonly KEYWORD_SET = new Set(['复制', '成功', '完成', '加载', '切换', '模式']);
   private static readonly GREETING_KEYWORDS = new Set(['你好', '洛天依']);
+  /*
+    同一页面只提醒一次的上下文消息。
+    追踪器每分钟上报一次，timeOnPage 达标后如果不加限制，
+    LONG_READ / LATE_NIGHT 会每分钟重复一句。事件型的消息
+    （无操作、快速滚动、频繁返回）不在此列，允许再次触发。
+  */
+  private static readonly ONE_SHOT_CONTEXT_CONFIGS: ReadonlySet<MessageConfig> = new Set([
+    ContextAwareMessages.LATE_NIGHT,
+    ContextAwareMessages.LONG_READ,
+    ContextAwareMessages.MORNING_BLOG,
+    ContextAwareMessages.EVENING_GALLERY,
+    ContextAwareMessages.NIGHT_TOOLS
+  ]);
 
   private constructor() {}
 
@@ -92,6 +110,12 @@ class Live2DMessageManager {
     if (this.isLyricsMode) {
       return;
     }
+
+    /*
+      新页面已经开始发消息：说明路由已经切换，旧页面遗留的气泡/彩蛋模式
+      不能再挡路（页面组件的 effect 早于布局组件执行，必须在这里先清）。
+    */
+    this.dropStalePageState();
 
     // 彩蛋消息处理（优先级 >= 10）
     if (priority >= this.EASTER_EGG_PRIORITY) {
@@ -132,7 +156,7 @@ class Live2DMessageManager {
       }
 
       // 低优先级消息加入队列
-      this.messageQueue.push({ message, duration, priority, action, queuedAt: now });
+      this.messageQueue.push({ message, duration, priority, action, queuedAt: now, path: this.getCurrentPath() });
       // 按优先级排序并清理过期/超长条目
       this.pruneQueue(now);
       return;
@@ -143,16 +167,25 @@ class Live2DMessageManager {
   }
 
   /**
-   * 整理队列：丢弃过期条目，按优先级排序（同级取最新），并限制长度。
+   * 整理队列：丢弃过期条目、换页前的条目，按优先级排序（同级取最新），并限制长度。
    *
    * 连续悬停标题/导航时，低优先级消息会不断堆积；不加限制的话，
    * 用户早就离开那个元素了，队列里的旧提示还会一条条慢悠悠放出来。
    */
   private pruneQueue(now: number): void {
+    const path = this.getCurrentPath();
     this.messageQueue = this.messageQueue
+      .filter((item) => item.path === path)
       .filter((item) => now - item.queuedAt <= this.QUEUE_MAX_AGE)
       .sort((a, b) => b.priority - a.priority || b.queuedAt - a.queuedAt)
       .slice(0, this.MAX_QUEUE_LENGTH);
+  }
+
+  /** 当前页面路径：用于判断排队消息是否已经跨页 */
+  private getCurrentPath(): string {
+    if (typeof window === 'undefined') return '';
+    // 测试环境可能只 mock 了 window.showMessage，没有 location
+    return window.location?.pathname ?? '';
   }
 
   /**
@@ -160,6 +193,7 @@ class Live2DMessageManager {
    */
   private displayMessage(message: string, duration: number, priority: number = 0, action?: () => void): void {
     this.isDisplayingMessage = true;
+    this.currentMessagePath = this.getCurrentPath();
     this.lastMessage = message;
     this.lastMessageTime = Date.now();
     this.currentPriority = priority;
@@ -203,6 +237,35 @@ class Live2DMessageManager {
     // 重置状态
     this.isDisplayingMessage = false;
     this.currentPriority = 0;
+  }
+
+  /**
+   * 注册/注销气泡收起回调（由 React 侧在挂载时注册）。
+   * 管理器只维护逻辑状态，真正把气泡内容清空需要 React 配合。
+   */
+  setHideHandler(handler: (() => void) | null): void {
+    this.hideHandler = handler;
+  }
+
+  /**
+   * 路由切换后清掉旧页面遗留的显示状态。
+   * 新页面自己的消息（currentMessagePath 已等于新路径）不受影响，
+   * 避免布局组件的 effect 晚于页面组件执行时把新欢迎语误伤。
+   */
+  dropStalePageState(): void {
+    const path = this.getCurrentPath();
+
+    if (this.isDisplayingMessage && this.currentMessagePath !== path) {
+      this.interruptCurrentMessage();
+      this.currentMessagePath = '';
+      this.hideHandler?.();
+    }
+    if (!this.isDisplayingMessage && this.isEasterEggMode) {
+      this.exitEasterEggMode();
+    }
+
+    // 队列里旧页面的条目直接丢弃
+    this.messageQueue = this.messageQueue.filter((item) => item.path === path);
   }
 
   /**
@@ -404,10 +467,12 @@ class Live2DMessageManager {
           /*
             这 300ms 里状态可能已经变了，出队前必须重新检查：
             - 进入了彩蛋/烟花/歌词模式：排队消息一律丢弃，不能顶掉模式内的内容；
+            - 已经换页：入队时的页面提示不该在新页面出现；
             - 已有新消息在显示：只有优先级更高才打断，否则这条排队消息已经过时。
             （此前无条件 displayMessage，会把刚显示的新消息直接覆盖掉。）
           */
           if (this.isFireworksMode || this.isLyricsMode || this.isEasterEggMode) return;
+          if (nextMessage.path !== this.getCurrentPath()) return;
           if (this.isDisplayingMessage) {
             if (nextMessage.priority <= this.currentPriority) return;
             this.interruptCurrentMessage();
@@ -433,8 +498,13 @@ class Live2DMessageManager {
 
     // 如果指定了延迟，使用延迟隐藏
     if (delay > 0) {
+      /*
+        记录此刻的消息时间戳：延迟期间如果已经换成新消息，
+        这次「离开悬停」不该把读者刚看到的新内容一起收掉。
+      */
+      const targetMessageTime = this.lastMessageTime;
       setTimeout(() => {
-        // 再次检查，因为延迟期间可能有新消息
+        if (this.lastMessageTime !== targetMessageTime) return;
         if (this.currentPriority <= maxPriority) {
           this.performHideMessage();
         }
@@ -462,8 +532,10 @@ class Live2DMessageManager {
 
     this.isDisplayingMessage = false;
     this.currentPriority = 0;
+    this.currentMessagePath = '';
 
-    // 消息的淡出/隐藏由 React 组件（LuoTianyiLive2D）的 state + CSS transition 负责
+    // 通知 React 侧把气泡收起（此前只重置管理器状态，气泡会挂到自然到期）
+    this.hideHandler?.();
   }
 
   /**
@@ -502,6 +574,7 @@ class Live2DMessageManager {
     // 重置所有状态
     this.isDisplayingMessage = false;
     this.currentPriority = 0;
+    this.currentMessagePath = '';
     this.messageQueue = [];
     this.lastMessage = '';
     this.lastMessageTime = 0;
@@ -607,8 +680,17 @@ class Live2DMessageManager {
 
     let lastContextMessageTime = 0;
     const MESSAGE_COOLDOWN = 30000; // 30秒冷却
+    // 本页已经提醒过的一次性上下文消息（换页时清空）
+    const shownOneShot = new Set<MessageConfig>();
+    let listenerPath = live2dContextTracker.getContext().currentPage;
 
     const unsubscribe = live2dContextTracker.onBehaviorChange((context) => {
+      // 换页后重新允许「长时间/深夜」这类一次性提醒
+      if (context.currentPage !== listenerPath) {
+        listenerPath = context.currentPage;
+        shownOneShot.clear();
+      }
+
       const now = Date.now();
       if (now - lastContextMessageTime < MESSAGE_COOLDOWN) {
         return;
@@ -624,6 +706,15 @@ class Live2DMessageManager {
           context.returnVisits > 2 ||
           context.timeOnPage > 300 ||
           (context.isLateNight && context.timeOnPage > 60)) {
+        const config = getContextAwareMessageConfig(context);
+        if (!config) return;
+
+        // 时间型提醒每页只说一次，避免每分钟重复同一句
+        if (Live2DMessageManager.ONE_SHOT_CONTEXT_CONFIGS.has(config)) {
+          if (shownOneShot.has(config)) return;
+          shownOneShot.add(config);
+        }
+
         this.showContextAwareMessage(context);
         lastContextMessageTime = now;
       }
@@ -711,28 +802,6 @@ export class Live2DMessageHelper {
       getRandomMessage(config),
       config.duration,
       config.priority
-    );
-  }
-
-  /**
-   * 显示「上次阅读」续读提醒
-   *
-   * 与其余消息不同，这一条带点击动作：气泡被点击时执行 onJump，
-   * 由文章页把「滚回上次位置」的滚动逻辑传进来，气泡本身不关心页面细节。
-   *
-   * @param percent 上次读到的百分比（3~92 的整数）
-   * @param onJump 点击气泡时执行的动作
-   */
-  static showResumeReadingMessage(percent: number, onJump?: () => void): void {
-    const config = ResumeReadingMessages.PROMPT;
-    const message = renderMessageTemplate(getRandomMessage(config), {
-      percent: String(percent),
-    });
-    live2dMessageManager.showMessage(
-      message,
-      config.duration,
-      config.priority,
-      onJump
     );
   }
 
@@ -894,6 +963,9 @@ export class Live2DMessageHelper {
     );
   }
 
+  // 列表悬停彩蛋的延迟定时器：连续悬停只保留最后一次，换页时作废
+  private static pendingListHoverTimer: ReturnType<typeof setTimeout> | null = null;
+
   /**
    * 显示博客列表页悬停彩蛋消息
    * 当用户悬停配置了彩蛋的文章卡片时触发（按 slug 匹配）
@@ -903,9 +975,24 @@ export class Live2DMessageHelper {
   static showListHoverEasterEgg(slug: string): boolean {
     const config = EasterEggMessages.LIST_HOVER[slug];
     if (!config) return false;
+    if (typeof window === 'undefined') return true;
 
     live2dMessageManager.clearMessageQueue();
-    setTimeout(() => {
+
+    /*
+      连续悬停时只保留最后一次：旧的 200ms 定时器不清掉，
+      会接连弹多个彩蛋互相打断，最后只剩最后一条可见。
+    */
+    if (Live2DMessageHelper.pendingListHoverTimer) {
+      clearTimeout(Live2DMessageHelper.pendingListHoverTimer);
+      Live2DMessageHelper.pendingListHoverTimer = null;
+    }
+
+    const path = window.location.pathname;
+    Live2DMessageHelper.pendingListHoverTimer = setTimeout(() => {
+      Live2DMessageHelper.pendingListHoverTimer = null;
+      // 悬停后立刻点进文章：延迟的彩蛋不该落到新页面上
+      if (window.location.pathname !== path) return;
       live2dMessageManager.showMessage(
         getRandomMessage(config),
         config.duration,

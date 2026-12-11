@@ -245,6 +245,76 @@ function VacantCard({ index }: { index: number }) {
   );
 }
 
+/**
+ * 十年之约 · 虫洞名片
+ *
+ * 官方要求成员把虫洞按钮挂在页脚、侧边栏或友链页；这里作为一张特殊名片
+ * 混排在友链网格里，点击整张卡即随机前往另一位在约成员的博客。
+ * 版式与 FriendCard 对齐：顶栏 56px 高、同一条横线、描述预留两行、底部信息行。
+ */
+function WormholeCard({ index }: { index: number }) {
+  return (
+    <motion.a
+      href="https://www.foreverblog.cn/go.html"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="虫洞 · 随机访问十年之约成员博客"
+      initial={{ opacity: 1, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.4,
+        // 与友链名片保持同一入场节奏
+        delay: Math.min(index * 0.04, 0.3),
+        ease: [0.25, 0.46, 0.45, 0.94]
+      }}
+      whileHover={{ y: -3, transition: { duration: 0.3, ease: 'easeOut' } }}
+      whileTap={{ scale: 0.98 }}
+      className="group flex flex-col rounded-xl border border-border bg-card/95 p-5
+                 shadow-card hover:shadow-card-hover hover:border-primary/30
+                 transition-[box-shadow,border-color] duration-300
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
+                 focus-visible:ring-offset-2 focus-visible:ring-offset-card
+                 sm:p-6"
+    >
+      {/* 顶栏：官方徽章是深色文字版（浅色背景用），垫一层白底保证暗色模式下也能读清；
+          高度对齐 FriendCard 的 56px 头像栏，保证并排时横线位置一致 */}
+      <div className="flex items-start justify-between gap-4">
+        <span className="inline-flex h-14 shrink-0 items-center rounded-lg bg-white px-3 ring-1 ring-black/5">
+          {/* 外部徽章是 163×64 的动画 webp，按官方样式固定高 32px，无需 Next Image 优化 */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://www.foreverblog.cn/assets/logo/wormhole_v2_dark.webp"
+            alt="十年之约虫洞"
+            width={163}
+            height={64}
+            style={{ width: 'auto', height: 32 }}
+            loading="lazy"
+          />
+        </span>
+        <ArrowUpRight
+          aria-hidden="true"
+          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/40 transition-all duration-200
+                     group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+        />
+      </div>
+
+      {/* 与友链名片同一条横线 */}
+      <div className="mt-4 border-t border-border/70 pt-3">
+        <p className="line-clamp-2 min-h-[2.6rem] text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+          十年之约 · 点一下虫洞，随机去拜访另一位在约博主
+        </p>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+        <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
+          foreverblog.cn
+        </span>
+        <span className="text-[11px] font-medium text-primary-strong">随机传送</span>
+      </div>
+    </motion.a>
+  );
+}
+
 /* ================================================================== */
 /* 主组件                                                              */
 /* ================================================================== */
@@ -355,8 +425,11 @@ export default function FriendsLink() {
             </Fragment>
           ))}
 
+          {/* 十年之约 · 虫洞名片：固定在友链之后、空席位之前 */}
+          <WormholeCard index={friendsLinks.length} />
+
           {/* 空席位：网格最后一格，桌面三列时位于第二行首格 */}
-          <VacantCard index={friendsLinks.length} />
+          <VacantCard index={friendsLinks.length + 1} />
         </div>
       )}
     </div>

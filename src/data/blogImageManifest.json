@@ -3417,6 +3417,67 @@
         }
       ]
     },
+    "/Blogabout/to-be-continue/1.png": {
+      "hash": "0b4ac5b1",
+      "width": 735,
+      "height": 333,
+      "variants": [
+        {
+          "width": 640,
+          "height": 290,
+          "path": "/_responsive/Blogabout/to-be-continue/1-640-0b4ac5b1.webp"
+        },
+        {
+          "width": 735,
+          "height": 333,
+          "path": "/_responsive/Blogabout/to-be-continue/1-735-0b4ac5b1.webp"
+        }
+      ]
+    },
+    "/Blogabout/to-be-continue/2.png": {
+      "hash": "5c44bc8f",
+      "width": 2559,
+      "height": 1534,
+      "variants": [
+        {
+          "width": 640,
+          "height": 384,
+          "path": "/_responsive/Blogabout/to-be-continue/2-640-5c44bc8f.webp"
+        },
+        {
+          "width": 1280,
+          "height": 767,
+          "path": "/_responsive/Blogabout/to-be-continue/2-1280-5c44bc8f.webp"
+        },
+        {
+          "width": 1920,
+          "height": 1151,
+          "path": "/_responsive/Blogabout/to-be-continue/2-1920-5c44bc8f.webp"
+        }
+      ]
+    },
+    "/Blogabout/to-be-continue/3.jpg": {
+      "hash": "6a164f2f",
+      "width": 3072,
+      "height": 4096,
+      "variants": [
+        {
+          "width": 640,
+          "height": 853,
+          "path": "/_responsive/Blogabout/to-be-continue/3-640-6a164f2f.webp"
+        },
+        {
+          "width": 1280,
+          "height": 1707,
+          "path": "/_responsive/Blogabout/to-be-continue/3-1280-6a164f2f.webp"
+        },
+        {
+          "width": 1920,
+          "height": 2560,
+          "path": "/_responsive/Blogabout/to-be-continue/3-1920-6a164f2f.webp"
+        }
+      ]
+    },
     "/Blogabout/usb-rescue-record/1-1.png": {
       "hash": "625ec0ee",
       "width": 1214,

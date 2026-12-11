@@ -192,6 +192,11 @@ export const EXTERNAL_SOURCES: ExternalSource[] = [
     desc: 'B 站视频播放器 iframe',
     directives: ['frame-src'],
   },
+  {
+    origin: 'https://www.foreverblog.cn',
+    desc: '十年之约虫洞徽章图片（友链页入口，官方提供的外链动画 webp）',
+    directives: ['img-src'],
+  },
 
   // ===== 天气联动 =====
   {
