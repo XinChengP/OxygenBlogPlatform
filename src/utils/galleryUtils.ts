@@ -507,16 +507,19 @@ export const getRemoteImages = async (config: {
 };
 
 /**
- * 获取所有图片（本地+远程）
+ * 获取所有图片（仅远程图床）
+ *
+ * 画廊只加载远程图库：public/gallery 下的本地图片不再参与画廊展示。
+ * 收口原因：本地图需要随构建产物一起发布，而远程图床（R2 清单 / GitHub Trees）
+ * 是唯一在维护的图源；两套来源并存会让分类统计、刷新合并与来源判定
+ * 都要为「本地图」额外分支，静态部署后本地图还容易出现失效链接。
+ *
  * @param options - 可选配置项
- * @returns 所有图片数组
+ * @returns 远程图片数组；图床不可用时返回空数组（画廊展示空态）
  */
 export const getAllImages = async (options?: {
   forceRefresh?: boolean; // 是否强制刷新远程图片缓存
 }): Promise<GalleryImage[]> => {
-  // 获取本地图片
-  const localImages = getAllLocalImages();
-
   // 获取远程图片：优先走图床 R2 清单，回退 GitHub Trees API
   // 为什么优先 R2 清单：清单里带缩略图路径（宽 640 WebP）与真实宽高，
   // 静态 HTML 首帧就能用缩略图渲染并算准图片比例，既省流量又消除瀑布流重排；
@@ -541,20 +544,19 @@ export const getAllImages = async (options?: {
     } catch (error) {
       // 详细记录错误信息
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.warn('[Gallery] 获取远程图片失败，仅显示本地图片:', errorMessage);
+      console.warn('[Gallery] 获取远程图片失败，画廊将展示空态:', errorMessage);
 
       // 如果是 hosts 劫持导致的连接拒绝，给出更明确的操作指引
       if (errorMessage.includes('ECONNREFUSED_HOSTS')) {
         console.warn('[Gallery] 提示: hosts 把 GitHub 域名指向了本地但无服务监听，请启动 Watt Toolkit 并开启 GitHub 加速，或清理 hosts 条目');
       }
 
-      // 远程图片获取失败时，只返回本地图片
+      // 远程图片获取失败时返回空数组：画廊只认远程图库，不回退本地目录
       remoteImages = [];
     }
   }
 
-  // 合并所有图片
-  return [...localImages, ...remoteImages];
+  return remoteImages;
 };
 
 /**

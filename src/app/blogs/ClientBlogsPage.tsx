@@ -1,17 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MOTION_DISTANCE, MOTION_DURATION } from '@/utils/motion';
 import { categories, getRandomCoverUrl } from '@/setting/blogSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { getAssetPath } from '@/utils/assetUtils';
 import ManifestImage from '@/components/core/ManifestImage';
-import { Calendar, ArrowRight, BookOpen, Pin, Tag, Eye, FileText, SearchX } from 'lucide-react';
+import { Calendar, ArrowRight, BookOpen, Pin, Tag, Eye, FileText, SearchX, Shuffle, MessageSquare } from 'lucide-react';
 import live2dMessageManager, { Live2DMessageHelper } from '@/utils/live2dMessageManager';
 import PageHeader from '@/components/ui/PageHeader';
 import { usePostStats } from '@/hooks/usePostStats';
+import { useCommentCounts } from '@/hooks/useCommentCounts';
 import { formatViewCount } from '@/setting/InteractionSetting';
 import { InteractionMessages, getRandomMessage, renderMessageTemplate } from '@/setting/live2dMessages';
 
@@ -42,6 +44,9 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
   const { containerStyle, isBackgroundEnabled } = useBackgroundStyle('blogs');
   // 互动统计（浏览量）：一次批量请求，供卡片角标使用；接口不可用时为空对象，角标自动隐藏
   const postStats = usePostStats(initialPosts.map((post) => post.slug));
+  // 评论数：同样一次批量请求（直连 Twikoo 的 GET_COMMENTS_COUNT，不加载评论 SDK），
+  // 失败时为空对象，卡片不渲染评论角标
+  const commentCounts = useCommentCounts(initialPosts.map((post) => post.slug));
 
   // 分类从 URL 恢复；浏览器前进/后退时同步
   useEffect(() => {
@@ -121,6 +126,32 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
 
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
+  };
+
+  const router = useRouter();
+  // 记录上一次随机到的文章 slug：连续点击时排除它，避免出现「点了没反应」的错觉
+  const lastRandomSlugRef = useRef<string | null>(null);
+
+  /**
+   * 「随便看看」：从全部文章里随机挑一篇跳转
+   *
+   * 设计取舍：
+   *   - 随机池取 initialPosts（全部非隐藏文章）而不是当前筛选结果——
+   *     「随便看看」的语义就是跳出当前分类的限制，给旧文章更多曝光机会；
+   *   - 池子大于 1 篇时剔除上次抽中的 slug，保证连点两次一定换一篇；
+   *   - slug 需要 encodeURIComponent（沿用文章卡片链接的编码方式），
+   *     避免个别含特殊字符的 slug 拼出非法 URL。
+   */
+  const handleRandomPost = () => {
+    if (initialPosts.length === 0) return;
+
+    const pool = initialPosts.length > 1 && lastRandomSlugRef.current
+      ? initialPosts.filter(post => post.slug !== lastRandomSlugRef.current)
+      : initialPosts;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+
+    lastRandomSlugRef.current = pick.slug;
+    router.push(`/blogs/${encodeURIComponent(pick.slug)}`);
   };
 
   const formatDate = (dateString: string) => {
@@ -240,11 +271,22 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
               </div>
             </div>
 
-            {/* 文章统计 */}
-            <div className="mb-6">
-              <p className="text-sm text-muted-foreground">
+            {/* 文章统计 + 随机入口：小屏时按钮 shrink-0 贴右，计数文字可被压缩 */}
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <p className="min-w-0 text-sm text-muted-foreground">
                 {selectedCategory === 'all' ? '全部' : selectedCategory} 分类下共有 {filteredAndSortedPosts.length} 篇文章
               </p>
+              {/* 「随便看看」：轻量次级按钮，不抢文章列表的视觉重心 */}
+              <button
+                type="button"
+                onClick={handleRandomPost}
+                aria-label="随机打开一篇文章"
+                title="随机打开一篇文章"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2 text-sm font-medium text-primary-strong transition-colors hover:border-primary/50 hover:bg-primary/10"
+              >
+                <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                随便看看
+              </button>
             </div>
 
             {/* 文章列表 */}
@@ -313,6 +355,13 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                                 {formatViewCount(postStats[post.slug].views)}
                               </span>
                             )}
+                            {/* 评论数角标：有评论时才出现（0 条不占位），与浏览量并列体现互动情况 */}
+                            {commentCounts[post.slug] > 0 && (
+                              <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm flex items-center gap-1">
+                                <MessageSquare className="w-3 h-3" aria-hidden="true" />
+                                {commentCounts[post.slug]}
+                              </span>
+                            )}
                             <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm">{post.readTime}分钟</span>
                           </div>
                         </div>
@@ -354,6 +403,13 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                               <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm flex items-center gap-1">
                                 <Eye className="w-3 h-3" aria-hidden="true" />
                                 {formatViewCount(postStats[post.slug].views)}
+                              </span>
+                            )}
+                            {/* 评论数角标：有评论时才出现（0 条不占位），与浏览量并列体现互动情况 */}
+                            {commentCounts[post.slug] > 0 && (
+                              <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm flex items-center gap-1">
+                                <MessageSquare className="w-3 h-3" aria-hidden="true" />
+                                {commentCounts[post.slug]}
                               </span>
                             )}
                             <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm">{post.readTime}分钟</span>

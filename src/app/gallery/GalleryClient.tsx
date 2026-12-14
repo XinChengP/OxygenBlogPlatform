@@ -77,9 +77,12 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
 
   // 初始化画廊状态（分类筛选从 URL 恢复，便于分享与前进后退）
   const [state, setState] = useState<GalleryState>(() => {
+    // 画廊只加载远程图库：先剔除首屏快照里的本地图，
+    // 避免旧构建产物残留的 public/gallery 图片在新逻辑下短暂露出
+    const remoteOnly = initialImages.filter(image => image.source !== ImageSource.Local);
     const images = initialHadBrokenData
-      ? initialImages.filter(image => !hasBrokenImageText(image))
-      : initialImages;
+      ? remoteOnly.filter(image => !hasBrokenImageText(image))
+      : remoteOnly;
 
     return {
       images,
@@ -219,14 +222,13 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
           return prev;
         }
 
-        const localImages = prev.images.filter(
-          img => img.source === ImageSource.Local
-        );
-        const mergedImages = [...localImages, ...freshImages];
+        // 画廊只加载远程图库：刷新结果全量替换，不再保留本地图片。
+        // 首屏已过滤本地图、服务端也不再返回本地图，这里全量替换确保
+        // 任何遗漏的本地图都会被远程清单清掉
         return {
           ...prev,
-          images: mergedImages,
-          categories: buildCategoryTree(mergedImages),
+          images: freshImages,
+          categories: buildCategoryTree(freshImages),
         };
       });
     } catch {

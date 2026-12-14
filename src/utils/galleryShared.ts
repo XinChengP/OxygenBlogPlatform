@@ -478,6 +478,25 @@ export const filterImagesByCategory = (images: GalleryImage[], category: string 
 };
 
 /**
+ * 推导分类的来源标记
+ *
+ * 分类级的 source 表示「该分类下的图片来自哪里」：
+ *   - 分类内全部是本地图片 → Local
+ *   - 其余情况（全远程 / 本地远程混合）→ Remote
+ *
+ * 为什么混合时偏向 Remote：远程图床是画廊的常态来源，且 GalleryClient
+ * 刷新时按图片级 source 只替换 Remote 图片；若把含远程图的分类标成 Local，
+ * 后续按分类来源做筛选或合并时，整个分类会被误判为「纯本地」而跳过刷新。
+ *
+ * @param images - 该分类（或子分类）下的图片集合
+ * @returns 分类级来源标记；空数组兜底为 Remote（分类由分组产生，正常不会为空）
+ */
+const resolveCategorySource = (images: GalleryImage[]): ImageSource =>
+  images.length > 0 && images.every(image => image.source === ImageSource.Local)
+    ? ImageSource.Local
+    : ImageSource.Remote;
+
+/**
  * 构建树形分类结构
  * @param images - 图片数组
  * @returns 树形分类数组
@@ -534,7 +553,8 @@ export const buildCategoryTree = (images: GalleryImage[]): ImageCategoryTree[] =
         name: subCategoryName,
         slug: subCategorySlug,
         count: subCategoryImages.length,
-        source: ImageSource.Remote, // 暂时默认为远程，实际应该根据图片来源判断
+        // 来源按子分类下的实际图片集合推导，不再写死远程
+        source: resolveCategorySource(subCategoryImages),
         parentCategory: mainCategoryName
       });
     });
@@ -551,7 +571,8 @@ export const buildCategoryTree = (images: GalleryImage[]): ImageCategoryTree[] =
       name: mainCategoryName,
       slug: mainCategorySlug,
       count: mainCategoryCount,
-      source: ImageSource.Remote, // 暂时默认为远程，实际应该根据图片来源判断
+      // 主分类的来源由组内全部图片（含子分类）推导
+      source: resolveCategorySource(categoryImages),
       subCategories: subCategories.length > 0 ? subCategories : undefined
     };
 
