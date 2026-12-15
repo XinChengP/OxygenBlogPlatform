@@ -1259,3 +1259,23 @@ body {
     border-color: rgba(102, 204, 255, .8);
   }
 }
+
+/* 音乐馆歌词滚动条：默认滚动条压在磨砂卡片上太重，收细并半透明 */
+.music-lyrics-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--primary) 35%, transparent) transparent;
+}
+
+.music-lyrics-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.music-lyrics-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.music-lyrics-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
+  border-radius: 999px;
+}
+

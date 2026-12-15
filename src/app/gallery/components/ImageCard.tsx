@@ -309,7 +309,8 @@ const ImageCard = ({
 
   return (
     <figure
-      className="group cursor-pointer"
+      /* 焦点环：卡片可键盘操作（role=button + tabIndex），必须有可见的 focus-visible 反馈 */
+      className="group cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -328,10 +329,10 @@ const ImageCard = ({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
-      {/* 画框：细边框 + 略偏移的底衬阴影，营造装裱感（悬停只加深阴影，不做位移/缩放） */}
+      {/* 画框：rounded-xl 对齐全站卡片圆角规范，细边框 + 底衬阴影，营造装裱感（悬停只加深阴影，不做位移/缩放） */}
       <div
         ref={frameRef}
-        className="relative overflow-hidden rounded-lg border border-border/70 bg-muted/40 shadow-card group-hover:shadow-[var(--card-shadow-hover)] transition-shadow duration-300"
+        className="relative overflow-hidden rounded-xl border border-border/70 bg-muted/40 shadow-card transition-[box-shadow,border-color] duration-300 group-hover:border-primary/40 group-hover:shadow-[var(--card-shadow-hover)]"
         style={
           displayHeight
             ? { height: `${displayHeight}px`, width: '100%' }
@@ -396,18 +397,29 @@ const ImageCard = ({
           </div>
         )}
 
+        {/* 装裱内衬：用 inset 内阴影模拟卡纸压边，不占用外部尺寸（行布局是精确像素排布，不能用 padding） */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] transition-shadow duration-300 group-hover:shadow-[inset_0_0_0_1px_rgba(102,204,255,0.5)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] dark:group-hover:shadow-[inset_0_0_0_1px_rgba(102,204,255,0.45)]"
+        />
+
         {/* 悬停信息层：底部渐变 + 标题浮现（纯渐变，无毛玻璃，避免滚动时重算模糊） */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end pointer-events-none">
-          <p className="p-4 text-white text-sm font-medium leading-snug line-clamp-2">
-            {image.alt}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end pointer-events-none">
+          <div className="p-4">
+            <p className="text-white text-sm font-medium leading-snug line-clamp-2">
+              {image.alt}
+            </p>
+            {/* 子分类 chip：半透明底替代毛玻璃，保持滚动性能 */}
             {image.subCategory && (
-              <span className="block text-white/70 text-xs mt-0.5">{image.subCategory}</span>
+              <span className="mt-2 inline-flex items-center rounded-full border border-white/25 bg-black/35 px-2 py-0.5 text-[10px] text-white/85">
+                {image.subCategory}
+              </span>
             )}
-          </p>
+          </div>
         </div>
 
-        {/* 右上角编号角标（悬停浮现，半透明底替代毛玻璃） */}
-        <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 text-white/90 text-[10px] tracking-widest tabular-nums opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        {/* 右上角编号角标：常显低对比，悬停时点亮为天依蓝，强化“展品编号”的策展感 */}
+        <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/45 text-white/75 text-[10px] tracking-widest tabular-nums transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground">
           {plaqueNo}
         </span>
       </div>

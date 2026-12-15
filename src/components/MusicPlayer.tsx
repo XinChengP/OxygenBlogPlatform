@@ -7,6 +7,7 @@ import { musicConfigManager, ProcessedAudioItem } from '@/utils/musicConfigManag
 import type { PlayMode } from '@/types/music';
 import { emitMusicEvent } from '@/utils/live2dEventEmitter';
 import { getMusicPlayerVisibility, onMusicPlayerVisibilityChange } from '@/utils/musicPlayerVisibility';
+import { getMusicSourcePreference, setMusicSourcePreference } from '@/utils/musicSourcePreference';
 import MusicPlayerPreloader from '@/utils/musicPlayerPreloader';
 import { parseLrc, LrcLine } from '@/utils/lrcParser';
 import { live2dLyricsRenderer, refreshLyricsStyles } from '@/utils/live2dLyricsRenderer';
@@ -499,6 +500,9 @@ const MusicPlayerComponent = function MusicPlayer({
       });
 
       if (onlineList.length > 0) {
+        // 用户/自动刷新在线歌单后，后续路由切换沿用在线来源；
+        // 否则下次挂载会被“本地偏好”重新锁回本地列表。
+        setMusicSourcePreference('online');
         const nextList = musicConfigManager.getProcessedAudioList();
         setAudioList(prev => (
           arePlaylistsEqual(prev, nextList) ? prev : nextList
@@ -548,8 +552,18 @@ const MusicPlayerComponent = function MusicPlayer({
         // 管理器已初始化（典型场景：从首页切回内容页）：
         // 立即使用现有列表，在线歌单在后台按 TTL 刷新，避免页面闪烁。
         if (manager.isPlayerInitialized()) {
+          /*
+            音乐馆可能显式选择了本地精选。管理器此时已经带着本地列表在播，
+            若继续按“在线优先”同步，会把当前本地歌曲顶成在线第一首。
+            这里仅在管理器已初始化时尊重来源偏好；整页刷新后的首次加载
+            仍走下方在线优先逻辑，不改变原有首屏行为。
+          */
+          const preferLocal =
+            getMusicSourcePreference() === 'local' && localList.length > 0;
           const currentList = musicConfigManager.getProcessedAudioList();
-          const initialList = currentList.length > 0 ? currentList : localList;
+          const initialList = preferLocal
+            ? localList
+            : (currentList.length > 0 ? currentList : localList);
 
           if (initialList.length > 0) {
             setAudioList(prev => (
@@ -562,9 +576,13 @@ const MusicPlayerComponent = function MusicPlayer({
 
           setIsLoading(false);
           setIsOnlineFallback(
+            !preferLocal &&
             musicConfigManager.getOnlineProcessedAudioList().length === 0 &&
             localList.length > 0
           );
+
+          // 本地精选是用户主动选择，后台刷新在线歌单时不要改写当前队列
+          if (preferLocal) return;
 
           const onlineList = await musicConfigManager.loadOnlineProcessedAudioListAsync();
           if (cancelled || onlineList.length === 0) return;

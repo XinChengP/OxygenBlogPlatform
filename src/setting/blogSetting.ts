@@ -25,6 +25,21 @@ export type RandomCoverSize = "thumb" | "large";
 export function getRandomCoverUrl(postKey: string, size: RandomCoverSize = "large"): string {
   return `${RANDOM_COVER_BASE}?c=${encodeURIComponent(postKey)}&size=${size}`;
 }
+
+/**
+  分享图专用随机封面地址（文章页 og:image / twitter:image 等社交分享场景）。
+
+  与上方页面封面的关键差异：这里必须带 seed 让 Worker 确定性出图，不能真随机。
+  og:image 会被社交平台按 URL 长期缓存，若同一 URL 每次请求都重定向到不同图片，
+  微信、Telegram 等平台在不同时间抓取会得到不同缩略图，各平台缓存互相打架，
+  同一条链接的分享卡片看起来像换了张图。
+
+  seed 取文章 slug：同一篇文章在任何时刻、任何平台抓取到的都是同一张图；
+  图床增删图片时 Worker 的 rendezvous 哈希也能保持命中稳定（除非该图被删除）。
+*/
+export function getRandomCoverShareUrl(postKey: string, size: RandomCoverSize = "large"): string {
+  return `${RANDOM_COVER_BASE}?seed=${encodeURIComponent(postKey)}&size=${size}`;
+}
 // CC协议类型(无需改动)
 export type CCLicenseType =
   | "CC BY" //允许他人分享和改编作品，甚至商业使用

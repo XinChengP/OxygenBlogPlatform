@@ -553,6 +553,10 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               className={`${pillBase} ${!state.selectedCategory ? pillActive : pillIdle}`}
             >
               全部
+              {/* 与其它胶囊保持一致，补上作品总数 */}
+              <span className={`ml-1.5 text-xs tabular-nums ${!state.selectedCategory ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>
+                {state.images.length}
+              </span>
             </button>
             {state.categories.map(cat => (
               <button
@@ -562,7 +566,16 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               >
                 {cat.icon && <span className="mr-1">{cat.icon}</span>}
                 {cat.name}
-                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{cat.count}</span>
+                {/* 激活态底为天依蓝，计数不能再沿用灰色（对比度不足），改用前景色的半透明版本 */}
+                <span
+                  className={`ml-1.5 text-xs tabular-nums ${
+                    state.selectedCategory === cat.name
+                      ? 'text-primary-foreground/75'
+                      : 'text-muted-foreground'
+                  }`}
+                >
+                  {cat.count}
+                </span>
               </button>
             ))}
           </div>
@@ -590,7 +603,16 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
                     className={`${pillBase} text-xs py-1 ${state.selectedSubCategory === sub.name ? 'bg-primary/15 text-primary-strong-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
                   >
                     {sub.name}
-                    <span className="ml-1 text-muted-foreground tabular-nums">{sub.count}</span>
+                    {/* 浅蓝底激活态下计数跟随主色，避免灰字与底色发闷 */}
+                    <span
+                      className={`ml-1 tabular-nums ${
+                        state.selectedSubCategory === sub.name
+                          ? 'text-primary-strong/70'
+                          : 'text-muted-foreground'
+                      }`}
+                    >
+                      {sub.count}
+                    </span>
                   </button>
                 ))}
               </motion.div>
@@ -660,7 +682,8 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
             </div>
 
             {visibleRowCount < rows.length ? (
-              <div ref={loadMoreRef} className="mt-10 flex flex-col items-center gap-2">
+              <div ref={loadMoreRef} className="mt-10 flex justify-center">
+                {/* 计数只在顶部展示一次，这里不再重复“已显示 x / y” */}
                 <button
                   type="button"
                   onClick={() =>
@@ -672,9 +695,6 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
                 >
                   加载更多作品
                 </button>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  已显示 {visibleImages.length} / {filteredImages.length}
-                </span>
               </div>
             ) : (
               rows.length > ROW_BATCH_SIZE && (

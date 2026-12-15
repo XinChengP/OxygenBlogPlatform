@@ -189,14 +189,14 @@ const ProgressBar = React.memo(function ProgressBar({
   return (
     <div className="h-5 flex items-center gap-1.5 px-3">
       {/* 当前播放时间：tabular-nums 让数字等宽，避免秒数跳动时文字宽度抖动 */}
-      <span className="w-8 flex-shrink-0 text-right text-[10px] tabular-nums text-slate-400 dark:text-slate-500">
+      <span className="w-8 flex-shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
         {formatTime(displayTime)}
       </span>
 
       {/* 进度条本体 + 悬停气泡：交互事件绑定在这一层，因为该层的宽度就是进度条的真实宽度，
           拖拽百分比与气泡定位都以它为基准，不会受两侧时间文字宽度的影响 */}
       <div
-        className="relative flex-1 h-full flex items-center cursor-pointer touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66ccff]/70 rounded-full"
+        className="relative flex-1 h-full flex items-center cursor-pointer touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 rounded-full"
         role="slider"
         tabIndex={duration > 0 ? 0 : -1}
         aria-label="播放进度"
@@ -214,17 +214,17 @@ const ProgressBar = React.memo(function ProgressBar({
       >
         <div
           ref={trackRef}
-          className={`w-full ${isActive ? 'h-2' : 'h-1.5'} bg-slate-200/80 dark:bg-slate-700/80 rounded-full relative overflow-hidden transition-all duration-200 motion-reduce:transition-none`}
+          className={`w-full ${isActive ? 'h-2' : 'h-1.5'} bg-foreground/10 dark:bg-foreground/15 rounded-full relative overflow-hidden transition-all duration-200 motion-reduce:transition-none`}
         >
-          {/* 已播放进度 - 天依蓝渐变 + 微光 */}
+          {/* 已播放进度 - 以品牌天依蓝为中心的明暗渐变 + 微光 */}
           <div
-            className="absolute left-0 top-0 h-full bg-gradient-to-r from-[#66ccff] via-[#4db8ff] to-[#0099cc] rounded-full shadow-[0_0_10px_rgba(102,204,255,0.45)] transition-[width] duration-100 motion-reduce:transition-none"
+            className="absolute left-0 top-0 h-full bg-gradient-to-r from-primary via-primary to-primary-strong rounded-full shadow-[0_0_10px_rgba(102,204,255,0.45)] transition-[width] duration-100 motion-reduce:transition-none"
             style={{ width: `${displayPercent}%` }}
           />
 
           {/* 拖拽圆点 */}
           <div
-            className={`absolute top-1/2 w-3.5 h-3.5 bg-white border-[2.5px] border-[#66ccff] rounded-full shadow-md transition-opacity duration-200 motion-reduce:transition-none pointer-events-none ${
+            className={`absolute top-1/2 w-3.5 h-3.5 bg-white border-[2.5px] border-primary rounded-full shadow-md transition-opacity duration-200 motion-reduce:transition-none pointer-events-none ${
               isActive ? 'opacity-100' : 'opacity-0'
             }`}
             style={{ left: `${displayPercent}%`, transform: 'translate(-50%, -50%) scale(1)' }}
@@ -234,7 +234,7 @@ const ProgressBar = React.memo(function ProgressBar({
         {/* 悬停时间气泡：只显示指针位置对应的时间点（跳转预览），
             放在 overflow-hidden 外层避免被裁剪；两端动态对齐防止气泡溢出卡片 */}
         <div
-          className={`absolute bottom-full mb-2 px-1.5 py-0.5 bg-slate-800/90 dark:bg-slate-700/90 text-white text-[10px] rounded-lg transition-opacity duration-200 motion-reduce:transition-none pointer-events-none whitespace-nowrap z-30 ${
+          className={`absolute bottom-full mb-2 px-1.5 py-0.5 bg-foreground/90 text-background text-[10px] rounded-lg transition-opacity duration-200 motion-reduce:transition-none pointer-events-none whitespace-nowrap z-30 ${
             isActive ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
@@ -250,7 +250,7 @@ const ProgressBar = React.memo(function ProgressBar({
       </div>
 
       {/* 当前歌曲总时长 */}
-      <span className="w-8 flex-shrink-0 text-[10px] tabular-nums text-slate-400 dark:text-slate-500">
+      <span className="w-8 flex-shrink-0 text-[10px] tabular-nums text-muted-foreground">
         {formatTime(duration)}
       </span>
     </div>

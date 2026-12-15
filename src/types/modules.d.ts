@@ -27,10 +27,12 @@ declare module '@/setting/blogSetting' {
   export const RANDOM_COVER_BASE: string;
   export type RandomCoverSize = "thumb" | "large";
   export function getRandomCoverUrl(postKey: string, size?: RandomCoverSize): string;
+  /** 分享图专用随机封面地址（og:image 等社交分享场景，seed 确定性出图） */
+  export function getRandomCoverShareUrl(postKey: string, size?: RandomCoverSize): string;
 }
 
 declare module '@/hooks/useBackgroundStyle' {
-  type PageType = 'home' | 'blogs' | 'about' | 'blog-detail' | 'archive' | 'guestbook' | 'tools' | 'gallery' | 'friends' | 'links';
+  type PageType = 'home' | 'blogs' | 'about' | 'blog-detail' | 'archive' | 'guestbook' | 'tools' | 'gallery' | 'friends' | 'links' | 'music';
   
   interface StyleConfig {
     className: string;

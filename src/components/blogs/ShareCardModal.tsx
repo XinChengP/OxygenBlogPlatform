@@ -466,7 +466,21 @@ function drawQr(ctx: CanvasRenderingContext2D, qrCanvas: HTMLCanvasElement | nul
 function loadCoverImage(coverImage: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || copyrightConfig.siteUrl).replace(/\/$/, '');
-    const src = /^https?:\/\//.test(coverImage) ? coverImage : `${siteBase}${coverImage.startsWith('/') ? '' : '/'}${coverImage}`;
+    let src = /^https?:\/\//.test(coverImage) ? coverImage : `${siteBase}${coverImage.startsWith('/') ? '' : '/'}${coverImage}`;
+
+    /*
+      随机图 Worker 地址追加时间戳，强制每次重新请求。
+
+      原因：分享卡片每次打开弹窗都会 new Image() 重新加载，但同一 URL 的图片
+      会被浏览器按 URL 复用已解码结果（即使 Worker 响应带 no-store），
+      表现为「每次打开都是同一张随机图」。
+
+      只对 /random/ 地址追加参数：文章封面是静态资源，保留正常缓存有利于速度；
+      Worker 会忽略未知的 _t 参数，不影响随机抽取逻辑。
+    */
+    if (src.includes('/random/')) {
+      src += `${src.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+    }
 
     const img = new Image();
     if (/^https?:\/\//.test(src)) img.crossOrigin = 'anonymous';

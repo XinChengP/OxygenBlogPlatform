@@ -10,6 +10,7 @@ import { getSortedRelatedPosts, type RelatedPost } from '@/utils/relatedPostsUti
 import { extractHeadings } from '@/utils/tocUtils';
 import { notFound } from 'next/navigation';
 import { isHiddenFrontMatter } from '@/utils/frontMatterUtils';
+import { getRandomCoverShareUrl } from '@/setting/blogSetting';
 import type { Metadata } from 'next';
 
 /**
@@ -306,61 +307,6 @@ async function getBlogContent(slug: string): Promise<BlogPost | null> {
 }
 
 /**
- * 从 public/LTY_Picture 图集中为文章挑选一张分享配图
- *
- * 为什么不用「真随机」：
- * 本站采用静态导出（output: 'export'），所有 HTML 与页面元数据都在构建期一次性生成，
- * 运行时既没有服务端也没有数据接口，因此无法实现「每次访问随机换一张图」。
- *
- * 这里采用「构建期读取目录 + slug 稳定散列」的方案，兼顾两点体验：
- * - 不同文章会命中不同配图，看起来是随机分配的
- * - 同一篇文章每次构建结果固定，避免社交平台反复抓取时缩略图来回跳变
- *
- * @param slug - 文章的唯一标识符，同时作为散列的种子
- * @returns 站内路径形式的图片地址（以 / 开头）；目录不存在或无可用图片时返回 null
- */
-function pickRandomShareImage(slug: string): string | null {
-  try {
-    // 候选图集所在目录：public 目录下的洛天依图片
-    const imageDir = path.join(process.cwd(), 'public', 'LTY_Picture');
-
-    // 只保留常见图片格式，排除目录中的 mp4 等视频文件
-    const imageExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'];
-
-    const candidates = fs
-      .readdirSync(imageDir)
-      // 先过滤扩展名，再确认是文件而非同名目录
-      .filter((file) => imageExtensions.includes(path.extname(file).toLowerCase()))
-      .filter((file) => fs.statSync(path.join(imageDir, file)).isFile())
-      // 排除 og-image.png：它是为上一步专门裁出来的分享兜底图，不属于图集原始成员。
-      // 若留在池中，会与下方的兜底逻辑重复，且某些 slug 恰好命中它时，
-      // 会让人误以为随机逻辑没有生效
-      .filter((file) => file !== 'og-image.png')
-      // 必须排序：readdirSync 的原始顺序依赖文件系统，
-      // 不排序会导致不同机器、不同次构建挑到不同的图，破坏结果的稳定性
-      .sort();
-
-    if (candidates.length === 0) {
-      return null;
-    }
-
-    // 稳定散列：以 31 为权重逐字符累乘，再用 >>> 0 转成 32 位无符号整数
-    // 相比简单累加，乘法散列能让相近的 slug（如 xxx-1、xxx-2）落到差异更大的位置
-    let hash = 0;
-    for (let i = 0; i < slug.length; i++) {
-      hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
-    }
-
-    // 文件名可能包含中文（如「别害怕了.jpg」），必须编码后才能安全拼进 URL
-    return `/LTY_Picture/${encodeURIComponent(candidates[hash % candidates.length])}`;
-  } catch (error) {
-    // 目录缺失或读取失败时静默降级，交由调用方使用固定兜底图，不影响元数据生成
-    console.error('Error picking random share image:', error);
-    return null;
-  }
-}
-
-/**
  * 从 Markdown 正文自动生成 SEO 描述
  *
  * 背景：
@@ -473,25 +419,22 @@ export async function generateMetadata({ params }: BlogDetailPageProps): Promise
   const articleUrl = blogData.canonicalUrl || `${siteUrl}/blogs/${encodeURIComponent(blogData.slug)}/`;
 
   /**
-   * 分享卡片配图
+   * 分享配图（现场生成，不预生成静态文件）
    *
-   * 优先使用文章 frontmatter 中的封面图（coverImage），
-   * 该字段已在 getBlogContent 中统一处理过路径格式。
+   * 有封面：直接使用 frontmatter 封面原图，保持原有样式。
+   * 封面为站内相对路径（以 / 开头）时需拼站点域名，转为社交平台可访问的绝对地址；
+   * 封面本身已是完整外链（以 http 开头）时原样使用，重复拼接会导致地址失效。
    *
-   * 需区分两种情况：
-   * - 封面为站内相对路径（以 / 开头）：需拼上站点域名，转为社交平台可访问的绝对地址
-   * - 封面本身已是完整外链（以 http 开头）：原样使用，重复拼接会导致地址失效
-   *
-   * 若文章未配置封面，则从 public/LTY_Picture 图集中按 slug 散列挑一张作为配图；
-   * 万一图集目录不可用（返回 null），再退回固定默认图，保证分享时始终有图可展示。
+   * 无封面：指向随机图 Worker（img.xinchengp.cn/random/heng）现场出图，
+   * Worker 收到请求才从图床清单里抽图并 302 到真实图片，不存在预生成产物。
+   * URL 带 seed=slug：同一篇文章在任何平台、任何时间抓取到的都是同一张图，
+   * 避免社交平台缩略图来回跳变（详见 blogSetting 中 getRandomCoverShareUrl 的说明）。
    */
-  const fallbackImage = pickRandomShareImage(blogData.slug) || '/LTY_Picture/og-image.png';
-
   const shareImage = blogData.coverImage
     ? blogData.coverImage.startsWith('http')
       ? blogData.coverImage
       : `${siteUrl}${blogData.coverImage}`
-    : `${siteUrl}${fallbackImage}`;
+    : getRandomCoverShareUrl(blogData.slug);
 
   /** 分享配图的替代文本，同时用于图片可访问性 */
   const shareImageAlt = `《${seoTitle}》封面图`;
@@ -619,7 +562,7 @@ export default async function BlogDetailPage({ params }: BlogDetailPageProps) {
  *
  * 注意：JSON-LD 的 image 必须是绝对地址，因此这里与 generateMetadata
  * 采用同一套取图口径 —— 优先 frontmatter 封面图（外链原样、站内路径拼域名），
- * 无封面时回退到固定的默认分享图（不使用随机图集，保证每次构建结果稳定一致）。
+ * 无封面时指向随机图 Worker 的固定 seed 地址（现场出图，且结果稳定一致）。
  *
  * @param blog - 文章数据（来自 getBlogContent）
  * @returns 可直接内联到 <script type="application/ld+json"> 的 JSON 字符串
@@ -630,12 +573,13 @@ function buildStructuredData(blog: BlogPost): string {
   // 文章页地址：与 generateMetadata 的 canonical 口径一致（带尾斜杠）
   const articleUrl = blog.canonicalUrl || `${siteUrl}/blogs/${encodeURIComponent(blog.slug)}/`;
 
-  // 配图绝对地址
+  // 配图绝对地址：与 generateMetadata 保持同一取图口径
+  // （有封面用封面原图，无封面指向随机图 Worker 的固定 seed 地址）
   const imageUrl = blog.coverImage
     ? blog.coverImage.startsWith('http')
       ? blog.coverImage
       : `${siteUrl}${blog.coverImage}`
-    : `${siteUrl}/LTY_Picture/og-image.png`;
+    : getRandomCoverShareUrl(blog.slug);
 
   const schema = {
     '@context': 'https://schema.org',

@@ -963,12 +963,23 @@ export default function ClientBlogDetail({
                 </div>
               )}
 
-              {/* 分享：一排图标按钮，形态即语义 */}
+              {/*
+                分享：一排图标按钮，形态即语义
+
+                coverImage 兜底说明：无 frontmatter 封面的文章，
+                分享卡片改传随机图 Worker 地址（与文章页头图同一套真随机）。
+                这里刻意用 c 参数而非 seed：
+                - 分享卡片是当场生成、用户当场保存的，每次打开弹窗换一张图
+                  才符合「随机封面」的直觉，也不会出现"老是同一张"的观感；
+                - og:image 那种需要跨平台长期稳定的场景才用 seed（见 getRandomCoverShareUrl）。
+                Worker 的 302 与最终图片均带 CORS 放行头，Canvas 跨域读取后
+                仍可正常导出 PNG；响应为 no-store，每次打开都会重新随机抽图。
+              */}
               <BlogSharePanel
                 title={blog.title}
                 slug={blog.slug}
                 excerpt={blog.excerpt}
-                coverImage={blog.coverImage}
+                coverImage={blog.coverImage || getRandomCoverUrl(blog.slug)}
                 date={blog.date}
                 category={blog.category}
                 bare

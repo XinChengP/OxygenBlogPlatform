@@ -57,13 +57,17 @@ export default function MusicPlayerController() {
     if (pathname === null) {
       return true;
     }
-    // 首页、404 页面、不存在的路由以及后台管理页面都隐藏播放器
+    // 首页、404 页面、不存在的路由、后台管理页面以及音乐馆都隐藏播放器。
+    // /music 页自己提供正在播放面板与底部迷你条，避免左右两套控制条重复；
+    // 页面内播放仍走同一个管理器，离开音乐馆后悬浮播放器会按需挂载并恢复。
     return (
       isNotFound ||
       pathname === '/' ||
       pathname === '/404' ||
       pathname === '/not-found' ||
       pathname.startsWith('/_not-found') ||
+      pathname === '/music' ||
+      pathname.startsWith('/music/') ||
       pathname.startsWith('/admin')
     );
   }, [pathname, isNotFound]);

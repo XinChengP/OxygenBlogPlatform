@@ -449,8 +449,8 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
           </motion.button>
         </div>
         
-        {/* 右侧：操作按钮 */}
-        <div className="flex items-center gap-1">
+        {/* 右侧：操作按钮（归入统一玻璃胶囊组，与中部缩放控件同构，避免按钮散落） */}
+        <div className="flex items-center gap-1 bg-white/10 rounded-full px-1.5 py-1 backdrop-blur-sm">
           {/* 原图下载：始终指向 currentImage.src，不受灯箱预览使用 large 的影响 */}
           <a
             href={currentImage.src}
@@ -458,7 +458,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(event) => event.stopPropagation()}
-            className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors"
+            className="p-2 text-white/80 hover:text-white hover:bg-white/15 rounded-full transition-colors"
             title={`下载原图${currentImage.size ? `（${formatFileSize(currentImage.size)}）` : ''}`}
             aria-label="下载原图"
           >
@@ -466,7 +466,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
           </a>
 
           <motion.button
-            className={`p-2 rounded-full transition-colors ${showInfo ? 'text-primary bg-primary/20' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
+            className={`p-2 rounded-full transition-colors ${showInfo ? 'text-primary bg-primary/20' : 'text-white/80 hover:text-white hover:bg-white/15'}`}
             onClick={() => setShowInfo(prev => !prev)}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -476,7 +476,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
           </motion.button>
           
           <motion.button
-            className={`p-2 rounded-full transition-colors ${showKeyboardHint ? 'text-primary bg-primary/20' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
+            className={`p-2 rounded-full transition-colors ${showKeyboardHint ? 'text-primary bg-primary/20' : 'text-white/80 hover:text-white hover:bg-white/15'}`}
             onClick={() => setShowKeyboardHint(prev => !prev)}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -486,7 +486,7 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
           </motion.button>
           
           <motion.button
-            className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors"
+            className="p-2 text-white/80 hover:text-white hover:bg-white/15 rounded-full transition-colors"
             onClick={onClose}
             autoFocus
             aria-label="关闭图片预览"
@@ -594,11 +594,12 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
         <div className="flex items-center justify-center">
           <div className="text-center">
             <p className="text-white text-lg font-medium truncate">{currentImage.alt}</p>
+            {/* 分类 chip：天依蓝描边 + 淡底，与全站 pill 语言一致 */}
             {currentImage.category && (
-              <div className="flex items-center justify-center gap-2 mt-1">
-                <Tag className="w-3 h-3 text-primary" />
-                <span className="text-white/70 text-sm">{currentImage.category}</span>
-              </div>
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/15 px-2.5 py-0.5 text-xs text-primary">
+                <Tag className="w-3 h-3" />
+                {currentImage.category}
+              </span>
             )}
           </div>
         </div>
@@ -737,7 +738,8 @@ const ImagePreview = ({ images, initialImage, onClose }: ImagePreviewProps) => {
                 key={img.id}
                 className={`w-12 h-12 rounded-lg overflow-hidden border-2 transition-all ${
                   actualIndex === currentIndex
-                    ? 'border-primary scale-110'
+                    /* 激活项：天依蓝描边 + 微光，明确当前所在位置 */
+                    ? 'border-primary scale-110 shadow-[0_0_12px_rgba(102,204,255,0.45)]'
                     : 'border-white/20 opacity-50 hover:opacity-80'
                 }`}
                 onClick={() => {

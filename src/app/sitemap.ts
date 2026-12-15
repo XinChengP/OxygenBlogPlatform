@@ -274,6 +274,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 0.6,
     },
+    {
+      url: siteUrl('/music/'),
+      lastModified: latestContentDate,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    },
     /*
       /moments/ 与 /changelogs/ 不在此处登记：
       下方 getMomentsSitemapEntries() / getChangelogsSitemapEntries()

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { emojy, name } from '@/setting/NavigationSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { useNavigationVisibility } from '@/contexts/NavigationVisibilityContext';
-import { Users, MessageSquare, Link2, User, ChevronDown, Search } from 'lucide-react';
+import { Users, MessageSquare, Link2, User, ChevronDown, Search, Music2 } from 'lucide-react';
 import { OPEN_SEARCH_EVENT } from '@/utils/searchEvents';
 import { prefetchSearchIndex } from '@/utils/searchIndex';
 import { Z_INDEX } from '@/utils/zIndex';
@@ -66,16 +66,27 @@ const Navigation = () => {
     { href: '/', label: '首页' },
     { href: '/blogs', label: '博客' },
     { href: '/archive', label: '归档' },
-    { href: '/gallery', label: '画廊' },
-    { href: '/moments', label: '动态' },
-    { href: '/tools', label: '小工具' },
   ], []);
+
+  // 小工具单独放在「社交」之后、「关于」之前，保持内容类入口连贯
+  const toolsNavItem = useMemo(() => ({ href: '/tools', label: '小工具' }), []);
+
+  // 收藏下拉菜单：美图与音乐合并成一个入口，减少导航栏占用
+  const mediaDropdown: DropdownConfig = useMemo(() => ({
+    label: '收藏',
+    icon: <Music2 className="w-4 h-4" />,
+    items: [
+      { href: '/gallery', label: '美图' },
+      { href: '/music', label: '音乐' },
+    ],
+  }), []);
 
   // 社交下拉菜单配置
   const socialDropdown: DropdownConfig = useMemo(() => ({
     label: '社交',
     icon: <Users className="w-4 h-4" />,
     items: [
+      { href: '/moments', label: '动态' },
       { href: '/friends', label: '友链' },
       { href: '/guestbook', label: '留言板' },
     ],
@@ -466,8 +477,22 @@ const Navigation = () => {
                 </Link>
               ))}
               
+              {/* 收藏下拉菜单（美图 / 音乐） */}
+              {renderDropdown(mediaDropdown)}
+
               {/* 社交下拉菜单 */}
               {renderDropdown(socialDropdown)}
+
+              {/* 小工具 */}
+              <Link
+                key={toolsNavItem.href}
+                href={toolsNavItem.href}
+                onClick={(e) => handleLinkClick(e, toolsNavItem.href)}
+                aria-current={isActive(toolsNavItem.href) ? 'page' : undefined}
+                className={getLinkClassName(toolsNavItem.href)}
+              >
+                {toolsNavItem.label}
+              </Link>
 
               {/* 关于下拉菜单 */}
               {renderDropdown(aboutDropdown)}
@@ -576,6 +601,31 @@ const Navigation = () => {
             
             {/* 分隔线 */}
             <div className="border-t border-border/50 my-2 mx-2" />
+
+            {/* 收藏分类：美图与音乐合并入口 */}
+            <div className="space-y-1">
+              <div className="px-4 py-1 text-xs font-medium text-right text-muted-foreground">
+                收藏
+              </div>
+              {mediaDropdown.items.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={(e) => handleLinkClick(e, item.href)}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                  className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 text-right ${
+                    isActive(item.href)
+                      ? 'text-primary bg-primary/10'
+                      : 'text-foreground hover:text-primary hover:bg-muted/50'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* 分隔线 */}
+            <div className="border-t border-border/50 my-2 mx-2" />
             
             {/* 社交分类 */}
             <div className="space-y-1">
@@ -599,6 +649,25 @@ const Navigation = () => {
               ))}
             </div>
             
+            {/* 分隔线 */}
+            <div className="border-t border-border/50 my-2 mx-2" />
+
+            {/* 小工具 */}
+            <div className="space-y-1">
+              <Link
+                href={toolsNavItem.href}
+                onClick={(e) => handleLinkClick(e, toolsNavItem.href)}
+                aria-current={isActive(toolsNavItem.href) ? 'page' : undefined}
+                className={`block px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 text-right ${
+                  isActive(toolsNavItem.href)
+                    ? 'text-primary bg-primary/10'
+                    : 'text-foreground hover:text-primary hover:bg-muted/50'
+                }`}
+              >
+                {toolsNavItem.label}
+              </Link>
+            </div>
+
             {/* 分隔线 */}
             <div className="border-t border-border/50 my-2 mx-2" />
             

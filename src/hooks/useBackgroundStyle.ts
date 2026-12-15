@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { enableBackground, backgroundImage } from '../setting/WebSetting';
 
-type PageType = 'home' | 'blogs' | 'about' | 'blog-detail' | 'archive' | 'guestbook' | 'tools' | 'gallery' | 'friends' | 'links';
+type PageType = 'home' | 'blogs' | 'about' | 'blog-detail' | 'archive' | 'guestbook' | 'tools' | 'gallery' | 'friends' | 'links' | 'music';
 
 interface StyleConfig {
   className: string;

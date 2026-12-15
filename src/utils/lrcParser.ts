@@ -77,6 +77,14 @@ export function parseLrc(lrcText: string): LrcLine[] {
       continue;
     }
 
+    /*
+      跳过带时间戳的制作人员/版权信息（如「作词 : xxx」「作曲：xxx」）。
+      这些行不是歌词，滚动时若被当成正片高亮会显得很奇怪。
+    */
+    if (/^(作词|作曲|编曲|制作人|监制|混音|母带|演唱|原唱|出品|发行|统筹|策划|吉他|贝斯|鼓|和声|录音|词|曲|Lyrics|Composer|Arranger|Producer|Mixing|Mastering)\s*[:：/]/i.test(text)) {
+      continue;
+    }
+
     // 同一行可能对应多个时间戳（如重复副歌），每条都生成独立项
     for (const time of timestamps) {
       // 文本为空时也保留（用于纯音乐间奏，此时显示空行）
@@ -86,6 +94,12 @@ export function parseLrc(lrcText: string): LrcLine[] {
 
   // 按时间升序排序
   lines.sort((a, b) => a.time - b.time);
+
+  // 去掉开头用于间奏的空行（常见于「作词/作曲」之后的第一条时间戳），
+  // 避免歌词面板一开始只显示一行「· · ·」
+  while (lines.length > 0 && !lines[0].text.trim()) {
+    lines.shift();
+  }
 
   return lines;
 }
