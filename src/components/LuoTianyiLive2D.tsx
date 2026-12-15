@@ -744,16 +744,8 @@ export default function LuoTianyiLive2D({ hidden = false }: LuoTianyiLive2DProps
       // 同样走管理器：这些是工具页的复制成功/失败反馈，不该顶掉更高优先级的消息
       live2dMessageManager.showMessage(msg, 5000, MessagePriority.NORMAL);
     });
-    /*
-      播放音乐时收起看板娘的消息：只进入静音模式，不再弹「开始播放」气泡。
-      暂停后恢复普通消息，避免听歌时被看板娘/定时提醒打扰。
-    */
-    const unsubscribeMusicPlay = live2dEventEmitter.on('music-play', () => {
-      live2dMessageManager.enterQuietMode();
-    });
-    const unsubscribeMusicPause = live2dEventEmitter.on('music-pause', () => {
-      live2dMessageManager.exitQuietMode();
-    });
+    const unsubscribeMusicPlay = live2dEventEmitter.on('music-play', () => Live2DMessageHelper.showMusicMessage('PLAY'));
+    const unsubscribeMusicPause = live2dEventEmitter.on('music-pause', () => Live2DMessageHelper.showMusicMessage('PAUSE'));
 
     return () => {
       unsubscribeTheme();

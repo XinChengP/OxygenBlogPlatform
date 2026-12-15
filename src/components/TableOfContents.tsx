@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useBackgroundStyle } from '../hooks/useBackgroundStyle';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import type { TocItem } from '@/utils/tocUtils';
@@ -52,6 +52,15 @@ const getActiveHeading = (
 export default function TableOfContents({ items }: TableOfContentsProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState('');
+  /*
+    活跃条位置。
+
+    原实现给每个条目各插一条竖线，切换时旧线瞬间消失、新线瞬间出现；
+    改为整条列表只有一个指示条，靠 transform 在条目间平滑滑动，
+    阅读进度因此有连续的"跟随感"。
+  */
+  const [indicator, setIndicator] = useState({ top: 0, height: 0, visible: false });
+  const navRef = useRef<HTMLElement>(null);
   const [isMobile, setIsMobile] = useState(true); // 默认为移动端，避免闪烁
   const [isCollapsed, setIsCollapsed] = useState(true); // 默认收起
   const headings = items;
@@ -132,6 +141,37 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [headings]);
 
+  /**
+   * 计算活跃条的位置与高度
+   *
+   * 延后一帧测量：移动端抽屉刚打开、列表刚从 translate 状态进入视口时，
+   * 条目尺寸可能还未稳定，立即测量会得到错误偏移。
+   */
+  useEffect(() => {
+    if (!activeId) {
+      // 没有激活项时只隐藏，保留上次位置，避免下次出现时从顶部飞过来
+      setIndicator(prev => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+
+    const raf = requestAnimationFrame(() => {
+      const nav = navRef.current;
+      if (!nav) return;
+
+      // 用 dataset 比对而不是拼选择器：标题 id 可能含中文与特殊字符，手写转义容易出错
+      const target = Array.from(nav.querySelectorAll<HTMLElement>('[data-toc-id]'))
+        .find(el => el.dataset.tocId === activeId);
+      if (!target) return;
+
+      // 指示条只占条目高度的一半并垂直居中，视觉上像一枚短竖线而非整块高亮
+      const height = Math.max(14, Math.round(target.offsetHeight * 0.5));
+      const top = target.offsetTop + (target.offsetHeight - height) / 2;
+      setIndicator({ top, height, visible: true });
+    });
+
+    return () => cancelAnimationFrame(raf);
+  }, [activeId, isOpen, isCollapsed, headings]);
+
   // 移动端抽屉：Esc 关闭并归还焦点
   useEffect(() => {
     if (!isMobile || !isOpen) return;
@@ -171,7 +211,9 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
           className={getGlassStyle("fixed bottom-[180px] right-4 z-50 w-12 h-12 rounded-full shadow-lg border flex items-center justify-center transition-all duration-200 hover:shadow-xl")}
         >
           <svg
-            className="w-5 h-5 text-foreground/70"
+            className={`w-5 h-5 text-foreground/70 transition-transform duration-300 ${
+              isOpen ? 'rotate-90' : ''
+            }`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -186,10 +228,15 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
         </button>
       )}
 
-      {/* 背景遮罩 - 仅移动端 */}
-      {isOpen && isMobile && (
+      {/* 背景遮罩 - 仅移动端。
+          改为常驻 DOM + opacity 过渡：原先是 `isOpen` 条件渲染，
+          挂载时直接就是 opacity-100，transition-opacity 根本没有起点，
+          实际是瞬间出现一块黑幕 */}
+      {isMobile && (
         <div
-          className="fixed inset-0 bg-black/50 z-20 transition-opacity duration-300"
+          className={`fixed inset-0 bg-black/50 z-20 transition-opacity duration-300 ${
+            isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
           onClick={() => {
             setIsOpen(false);
             mobileTriggerRef.current?.focus();
@@ -198,12 +245,17 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
         />
       )}
 
-      {/* 桌面端展开按钮 - 收起时显示 */}
+      {/* 桌面端展开按钮 - 收起时显示
+          坐标与面板头部里的收起按钮完全对齐，切换时按钮"留在原地"不跳动：
+          - 面板 right-20（80px）、头部 p-3（12px）→ 按钮右边缘距屏幕右 92px；
+          - 面板 top 80px、头部 p-3（12px）→ 按钮上边缘距屏幕顶 92px；
+          - 两者都用 p-1 + 16px 图标，尺寸同为 24×24。
+          条件渲染：面板一开始滑入就立即卸载，两者不会交叉淡化 */}
       {!isMobile && isCollapsed && (
-        <div className="fixed right-24 z-40" style={{ top: '80px' }}>
+        <div className="fixed right-[92px] z-40" style={{ top: '92px' }}>
           <button
             onClick={() => setIsCollapsed(false)}
-            className={getGlassStyle("p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors shadow-sm border")}
+            className={getGlassStyle("p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors shadow-sm border")}
             title="展开目录"
             aria-label="展开目录"
             aria-expanded={false}
@@ -233,12 +285,17 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
         aria-hidden={isMobile ? !isOpen : isCollapsed}
         inert={isMobile ? !isOpen : isCollapsed}
         className={`
-          fixed z-30 transition-all duration-300 ease-in-out flex flex-col
+          fixed z-30 flex flex-col
+          transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           ${isMobile ? (
+            /* 移动端抽屉：只做位移，滑出屏幕即代表收起 */
             `w-1/2 h-full right-0 ${
               isOpen ? 'translate-x-0' : 'translate-x-full'
             } ${getGlassStyle("border-l shadow-sm")}`
           ) : (
+            /* 桌面端侧栏：同样只做位移。
+               面板右侧本来留了 80px 间距，平移满宽后完全出屏，
+               因此不需要再叠透明度或缩放（叠两个消失效果会显得飘） */
             `w-64 right-20 ${
               isCollapsed ? 'translate-x-full' : 'translate-x-0'
             } ${getGlassStyle("border shadow-sm rounded-lg")}`
@@ -306,14 +363,27 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
 
         {/* 目录内容 */}
         <div className="flex-1 overflow-y-auto py-2 scrollbar-hide">
-          <nav className="px-2">
+          <nav ref={navRef} className="relative px-2">
+            {/* 活跃条：整条列表只用一个元素，activeId 变化时靠 transform 平滑滑动；
+                height 与 opacity 一并过渡，首次出现时是"长出来"而不是闪现 */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 w-0.5 rounded-full bg-primary transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                height: `${indicator.height}px`,
+                transform: `translateY(${indicator.top}px)`,
+                opacity: indicator.visible ? 1 : 0,
+              }}
+            />
+
             {headings.map((heading) => {
               const isActive = activeId === heading.id;
               const levelIndent = (heading.level - 1) * 12;
-              
+
               return (
                 <button
                   key={heading.id}
+                  data-toc-id={heading.id}
                   onClick={() => {
                     scrollToElement(heading.id);
                     if (isMobile) setIsOpen(false);
@@ -330,19 +400,14 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
                   `}
                   style={{ paddingLeft: `${12 + levelIndent}px` }}
                 >
-                  {/* 活跃指示器 */}
-                  {isActive && (
-                    <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-0.5 h-4 bg-primary rounded-full" />
-                  )}
-                  
-                  {/* 层级点 */}
+                  {/* 层级点：hover 时放大并染成主色，给指针一个落点反馈 */}
                   {heading.level > 1 && (
-                    <span 
-                      className="absolute w-1 h-1 bg-border rounded-full group-hover:bg-primary transition-colors"
-                      style={{ left: `${levelIndent}px`, top: '50%', transform: 'translateY(-50%)' }}
+                    <span
+                      className="absolute w-1 h-1 -translate-y-1/2 bg-border rounded-full group-hover:bg-primary group-hover:scale-150 transition-all duration-200"
+                      style={{ left: `${levelIndent}px`, top: '50%' }}
                     />
                   )}
-                  
+
                   <span className="block truncate">
                     {heading.text}
                   </span>
@@ -357,7 +422,7 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
           <div className="text-xs text-muted-foreground flex items-center justify-between">
             <span>共 {headings.length} 个章节</span>
             <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 bg-green-500 rounded-full" />
+              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
               <span>已同步</span>
             </div>
           </div>

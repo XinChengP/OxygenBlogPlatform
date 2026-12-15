@@ -324,9 +324,15 @@ export default function SearchDialog() {
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((activeIndex - 1 + list.length) % list.length);
-      } else if (e.key === 'Enter' && activeIndex >= 0 && activeIndex < list.length) {
+      } else if (e.key === 'Enter') {
+        /*
+          未用方向键选择时默认打开第一条。
+          原实现要求 activeIndex >= 0 才跳转，而用户最常见的操作是
+          「输入关键词后直接回车」，此时什么都没发生，会被误判成搜索坏了
+        */
         e.preventDefault();
-        goToPost(list[activeIndex].slug);
+        const target = list[activeIndex >= 0 ? activeIndex : 0];
+        if (target) goToPost(target.slug);
       }
     },
     [results, index, activeIndex, setActiveIndex, goToPost],

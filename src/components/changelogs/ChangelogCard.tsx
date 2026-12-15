@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Changelog,
   ChangelogType,
@@ -120,6 +120,9 @@ function ChangelogCard({
 }: ChangelogCardProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  /* framer-motion 的动画是 JS 写入的内联样式，不受 globals.css 的
+     prefers-reduced-motion 规则约束，需要在此单独门控 */
+  const shouldReduceMotion = useReducedMotion();
 
   // 成就排序结果只依赖 achievements，避免每次父组件渲染都重新排序
   const sortedAchievements = useMemo(
@@ -172,7 +175,7 @@ function ChangelogCard({
     <motion.article
       id={`changelog-${changelog.id}`}
       className="group/item relative pb-5 pl-9 scroll-mt-24 sm:pl-12"
-      initial={{ opacity: 0, y: 20 }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: 0.4,
@@ -212,7 +215,9 @@ function ChangelogCard({
           CSS 过渡只负责阴影与边框，避免同一个位移被两套过渡重复驱动 */}
       <motion.div
         className="group/card relative overflow-hidden rounded-xl border border-border/80 bg-card/85 shadow-card backdrop-blur-md transition-[box-shadow,border-color] duration-300 hover:border-primary/30 hover:shadow-card-hover supports-[backdrop-filter]:bg-card/70"
-        whileHover={{ y: -3, transition: { duration: 0.3, ease: 'easeOut' } }}
+        whileHover={shouldReduceMotion ? undefined : { y: -3, transition: { duration: 0.3, ease: 'easeOut' } }}
+        /* 按下反馈：触摸端没有 hover，整卡点击展开需要一次视觉确认 */
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
       >
         {/* 顶部一条类型色渐隐高光：比整块彩色边框更克制，又能区分类型 */}
         <span

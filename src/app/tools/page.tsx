@@ -5,7 +5,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   FileText,
   Languages,
@@ -85,6 +85,9 @@ function GitHubIcon({ className }: { className?: string }) {
 }
 
 function ToolCard({ tool, index }: ToolCardProps) {
+  /* framer-motion 的动画是 JS 驱动的内联样式，globals.css 里的
+     prefers-reduced-motion 规则管不到，必须在 JS 层单独门控 */
+  const shouldReduceMotion = useReducedMotion();
   /* 统一线性图标：emoji 在不同系统渲染差异大，也压不住全站的天依蓝线条风格 */
   const Icon = TOOL_ICON_MAP[tool.icon] ?? DEFAULT_TOOL_ICON;
 
@@ -112,7 +115,8 @@ function ToolCard({ tool, index }: ToolCardProps) {
     // 所有按钮统一使用同一套天依蓝样式，视觉保持一致；
     // 文字直接用主题色 text-primary（亮色模式下也是天依蓝本身），不再压深
     const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary"
-      + " hover:bg-primary/20 hover:border-primary/70 transition-colors duration-200"
+      + " hover:bg-primary/20 hover:border-primary/70 active:bg-primary/25 active:scale-[0.98]"
+      + " transition-[background-color,border-color,transform] duration-200"
       + " flex items-center justify-center gap-2";
 
     // 外部工具：主按钮即仓库链接，无需第二个按钮
@@ -165,13 +169,13 @@ function ToolCard({ tool, index }: ToolCardProps) {
     <motion.div
       key={tool.id}
       className={getGlassStyle("rounded-xl p-6 border hover:shadow-card-hover hover:border-primary/30 transition-[box-shadow,border-color] duration-300 flex flex-col")}
-      initial={{ opacity: 0, y: MOTION_DISTANCE }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: MOTION_DISTANCE }}
       animate={{ opacity: 1, y: 0 }}
       /* 逐项延迟从每张 0.1s 收到 0.06s：
          工具卡最多十来张，原参数会让末尾卡片等待超过 1 秒，
          看起来像"卡了一下"才出现 */
       transition={{ duration: MOTION_DURATION, delay: index * MOTION_STAGGER }}
-      whileHover={{ y: -3 }}
+      whileHover={shouldReduceMotion ? undefined : { y: -3 }}
     >
       <div className="flex items-center gap-3 mb-4">
         {/* 图标容器沿用全站 primary/10 底色 + 天依蓝线稿，与关于页/学习页图标块一致 */}

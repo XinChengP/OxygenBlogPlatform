@@ -59,8 +59,6 @@ class Live2DMessageManager {
   private isFireworksMode = false;
   // 歌词模式状态：屏蔽所有 showMessage 调用（除歌词自身渲染外）
   private isLyricsMode = false;
-  // 音乐播放静音模式：播放期间不弹任何普通消息，暂停后恢复
-  private isQuietMode = false;
   // 歌词模式期间保存的原 window.showMessage（React 桥接版），用于退出时恢复
   // 第三参 action 是「气泡可点击」的动作回调，转发时必须原样透传
   private originalWindowShowMessage: ((text: string, timeout?: number, action?: () => void) => void) | null = null;
@@ -110,11 +108,6 @@ class Live2DMessageManager {
 
     // 歌词模式下阻塞所有其他消息（歌词自身走直接 DOM 控制，不经过此方法）
     if (this.isLyricsMode) {
-      return;
-    }
-
-    // 音乐播放期间静音：普通消息一律不弹，只放行彩蛋级别
-    if (this.isQuietMode && priority < this.EASTER_EGG_PRIORITY) {
       return;
     }
 
@@ -349,8 +342,6 @@ class Live2DMessageManager {
    * @returns true 表示应当拦截（静默丢弃）
    */
   shouldBlockDirectMessage(text: string): boolean {
-    // 音乐播放期间静音：直连消息同样不打扰
-    if (this.isQuietMode) return true;
     // 不在彩蛋模式，无需拦截
     if (!this.isEasterEggMode) return false;
     // 内容相同视为彩蛋自身的显示，放行
@@ -378,57 +369,15 @@ class Live2DMessageManager {
   exitLyricsMode(): void {
     this.isLyricsMode = false;
 
-    // 静音/烟花模式仍会接管消息，不能在这里提前恢复原始 showMessage
+    // 烟花模式仍会接管消息，不能在这里提前恢复原始 showMessage
     if (
       typeof window !== 'undefined' &&
       this.originalWindowShowMessage &&
-      !this.isQuietMode &&
       !this.isFireworksMode
     ) {
       (window as any).showMessage = this.originalWindowShowMessage;
       this.originalWindowShowMessage = null;
     }
-  }
-
-  /**
-   * 进入音乐静音模式
-   *
-   * 播放期间收起当前气泡、清空排队消息，并屏蔽普通消息；
-   * 彩蛋级别（>=10）仍可穿透，避免用户主动触发的彩蛋被吞掉。
-   */
-  enterQuietMode(): void {
-    if (this.isQuietMode) return;
-
-    this.clearMessageQueue();
-    this.interruptCurrentMessage();
-    this.isQuietMode = true;
-    this.overrideWindowShowMessage();
-  }
-
-  /**
-   * 退出音乐静音模式，恢复普通消息
-   */
-  exitQuietMode(): void {
-    if (!this.isQuietMode) return;
-
-    this.isQuietMode = false;
-
-    if (
-      typeof window !== 'undefined' &&
-      this.originalWindowShowMessage &&
-      !this.isLyricsMode &&
-      !this.isFireworksMode
-    ) {
-      (window as any).showMessage = this.originalWindowShowMessage;
-      this.originalWindowShowMessage = null;
-    }
-  }
-
-  /**
-   * 检查是否处于音乐静音模式
-   */
-  isInQuietMode(): boolean {
-    return this.isQuietMode;
   }
 
   /**
@@ -476,10 +425,6 @@ class Live2DMessageManager {
   private canShowMessage(priority: number): boolean {
     if (typeof window === 'undefined') return false;
     if (this.isFireworksMode) {
-      return priority >= this.EASTER_EGG_PRIORITY;
-    }
-    // 音乐静音模式：普通消息一律拦截，彩蛋级别可穿透
-    if (this.isQuietMode) {
       return priority >= this.EASTER_EGG_PRIORITY;
     }
     if (this.isLyricsMode) {
@@ -628,9 +573,6 @@ class Live2DMessageManager {
     */
     if (this.isLyricsMode) {
       this.exitLyricsMode();
-    }
-    if (this.isQuietMode) {
-      this.exitQuietMode();
     }
     this.isFireworksMode = false;
 

@@ -310,7 +310,9 @@ const ImageCard = ({
   return (
     <figure
       /* 焦点环：卡片可键盘操作（role=button + tabIndex），必须有可见的 focus-visible 反馈 */
-      className="group cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      /* active:scale 补足按下反馈：触摸端没有 hover，点下到灯箱打开之间
+         原先没有任何视觉确认，容易让人以为"没点上" */
+      className="group cursor-pointer rounded-xl outline-none transition-transform duration-150 active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -403,8 +405,11 @@ const ImageCard = ({
           className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] transition-shadow duration-300 group-hover:shadow-[inset_0_0_0_1px_rgba(102,204,255,0.5)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] dark:group-hover:shadow-[inset_0_0_0_1px_rgba(102,204,255,0.45)]"
         />
 
-        {/* 悬停信息层：底部渐变 + 标题浮现（纯渐变，无毛玻璃，避免滚动时重算模糊） */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end pointer-events-none">
+        {/* 悬停信息层：底部渐变 + 标题浮现（纯渐变，无毛玻璃，避免滚动时重算模糊）。
+            gallery-card-meta 是触摸端兜底：Tailwind 的 group-hover 自带
+            @media (hover: hover) 门控，手机上永远不触发，标题会完全看不到，
+            由 globals.css 在无悬停设备上改为常显 */}
+        <div className="gallery-card-meta absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end pointer-events-none">
           <div className="p-4">
             <p className="text-white text-sm font-medium leading-snug line-clamp-2">
               {image.alt}

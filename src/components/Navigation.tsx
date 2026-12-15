@@ -568,6 +568,18 @@ const Navigation = () => {
         用 max-h 限制在导航栏以下的可视区内并允许内部滚动，
         overscroll-contain 防止滑到尽头时把整页一起带着滚；
         滚动条用 scrollbar-hide 隐藏，保持气泡外观干净 */}
+    {/* 移动端菜单遮罩：补足浮层与页面之间的层级分离，
+        点击任意空白处收起；层级压在导航栏之下（导航保持明亮可点）、
+        页面内容之上 */}
+    {isMenuOpen && (
+      <div
+        className="nav-scrim-in lg:hidden fixed inset-0 bg-black/25"
+        style={{ zIndex: Z_INDEX.navigation - 1 }}
+        onClick={closeMobileMenu}
+        aria-hidden="true"
+      />
+    )}
+
     {isMenuOpen && (
       <div
         ref={mobileMenuRef}

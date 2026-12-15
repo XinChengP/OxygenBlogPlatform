@@ -11,6 +11,7 @@ import { NavigationVisibilityProvider } from "@/contexts/NavigationVisibilityCon
 import Analytics from "@/components/Analytics";
 import SecurityProvider from "@/components/security/SecurityProvider";
 import ExternalLinkGuard from "@/components/security/ExternalLinkGuard";
+import RouteTransitionProvider from "@/components/RouteTransitionProvider";
 import Live2DDynamicLoader from "@/components/Live2DDynamicLoader";
 import MusicPlayerController from "@/components/MusicPlayerController";
 import LazySearchDialog from "@/components/LazySearchDialog";
@@ -448,6 +449,8 @@ export default function RootLayout({
                 <ConditionalComponents />
                 {/* 外部链接跳转提醒 - 拦截全站外链点击并弹出安全提示 */}
                 <ExternalLinkGuard />
+                {/* 站内路由切换转场 - 渐进增强，不支持的浏览器不会接管点击 */}
+                <RouteTransitionProvider />
                 {/* 站内搜索弹窗 - Ctrl+K 或导航栏按钮唤起（首次唤起时才加载代码） */}
                 <LazySearchDialog />
               </SmoothScrollProvider>

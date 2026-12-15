@@ -9,6 +9,7 @@ import {
   buildCategoryTree
 } from '../../utils/galleryShared';
 import { buildGalleryRows } from '../../utils/galleryLayout';
+import { withViewTransition } from '@/utils/viewTransition';
 import ImageCard from './components/ImageCard';
 import ImagePreview from './components/ImagePreview';
 import { useBackgroundStyle } from '../../hooks/useBackgroundStyle';
@@ -321,12 +322,19 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
 
   // 处理分类选择
   const handleCategoryChange = (category: string | null, subCategory?: string | null) => {
-    setVisibleRowCount(ROW_BATCH_SIZE);
-    setState(prev => ({
-      ...prev,
-      selectedCategory: category,
-      selectedSubCategory: subCategory || null
-    }));
+    /*
+      分类切换会整屏重排：行组按内容重新计算，卡片入场动画整批重播，
+      观感是"闪一下"而不是"换过去"。包一层 View Transition，
+      让浏览器在新旧画面之间做交叉淡化；不支持的浏览器直接切换，行为不变。
+    */
+    withViewTransition(() => {
+      setVisibleRowCount(ROW_BATCH_SIZE);
+      setState(prev => ({
+        ...prev,
+        selectedCategory: category,
+        selectedSubCategory: subCategory || null
+      }));
+    });
 
     // 同步到 URL（静态导出下查询参数只在客户端生效）
     const params = new URLSearchParams(window.location.search);

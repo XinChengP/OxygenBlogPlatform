@@ -765,10 +765,14 @@ html {
    页面过渡与淡入效果（从 SmoothScrollProvider 移入，避免运行时注入）
    ============================================ */
 
-/* 页面过渡效果 - 排除音乐播放器 */
+/* 页面过渡效果 - 排除音乐播放器
+   视觉效果已由 RouteTransitionProvider 触发的原生 View Transition 接管；
+   这里保留类名机制（scrollManager 与 SmoothScrollProvider 仍会添加/移除），
+   但把透明度保持为 1：原先的 opacity 0.95 会作用在新快照上，
+   让新页面整页暗 5%，转场结束时再跳回正常亮度，表现为"闪一下"。 */
 html.page-transitioning:not(.music-player-active) {
-  opacity: 0.95;
-  transition: opacity 0.15s ease-in-out;
+  opacity: 1;
+  transition: none;
 }
 
 /* 当音乐播放器活动时禁用页面过渡 */
@@ -1277,5 +1281,116 @@ body {
 .music-lyrics-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--primary) 35%, transparent);
   border-radius: 999px;
+}
+
+/* ============================================
+   触摸设备兜底与路由转场（交互体验补充）
+   ============================================ */
+
+/**
+ * 画廊卡片信息层的触摸端兜底。
+ *
+ * Tailwind 4 的 hover: / group-hover: 变体自带 @media (hover: hover) 门控，
+ * 触摸设备上永远不会触发，导致作品标题与子分类在手机上完全不可见。
+ * 这里在无悬停能力的设备上让它常显，并把渐变收窄到画面下部，
+ * 避免整块底纹把图片压暗。
+ */
+@media (hover: none) {
+  .gallery-card-meta {
+    opacity: 1;
+    background: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.32) 38%,
+      transparent 62%
+    );
+  }
+}
+
+/**
+ * 移动端菜单遮罩淡入
+ * 与 nav-pop-in 同步节奏，避免遮罩比菜单晚出现造成闪跳
+ */
+@keyframes nav-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.nav-scrim-in {
+  animation: nav-scrim-in 0.18s ease-out both;
+}
+
+/**
+ * 右下角控制组的设置面板展开动画
+ *
+ * 由 ScrollToTop 的条件渲染触发：四个按钮挂载时逐个从下往上轻弹。
+ * 使用 backwards 而不是 both——只填充 delay 期间的初始态，
+ * 动画结束后交还元素自身样式，避免 fill 的 transform 覆盖按钮的 hover 缩放。
+ * 减少动态效果时由 prefers-reduced-motion 的全局规则统一关闭。
+ */
+@keyframes control-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.control-btn-reveal {
+  animation: control-pop-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/**
+ * 设置面板收起动画
+ *
+ * 时长必须与 ScrollToTop 里延迟卸载的 160ms 对齐：
+ * forwards 让按钮保持在结束态（完全透明），
+ * 卸载发生在动画结束之后，因此不会看到"淡出一半突然消失"。
+ */
+@keyframes control-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+}
+
+.control-btn-hide {
+  animation: control-pop-out 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
+  /* 退出播放期间不再响应点击，避免按钮已经看不见却还能被误触 */
+  pointer-events: none;
+}
+
+/**
+ * 路由切换转场（View Transitions API）
+ *
+ * 由 src/components/RouteTransitionProvider.tsx 触发，仅在浏览器支持时生效；
+ * 不支持的浏览器不会进入这套动画，页面行为与原先完全一致。
+ * 只做整页交叉淡化：旧页面淡出、新页面淡入，避免长位移造成的"整块内容飞入"。
+ */
+::view-transition-old(root) {
+  animation: route-vt-out 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: route-vt-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes route-vt-out {
+  to { opacity: 0; }
+}
+
+@keyframes route-vt-in {
+  from { opacity: 0; }
+}
+
+/* 减少动态效果时直接交换快照，不播放动画 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
 }
 

@@ -47,6 +47,13 @@ export default function ScrollToTop() {
   const [isAtBottom, setIsAtBottom] = useState(false);
   const [isAtTop, setIsAtTop] = useState(true);
   const [showThemeButton, setShowThemeButton] = useState(false);
+  /*
+    设置面板是否挂载。
+
+    收起时不能立刻卸载，否则按钮是"啪"一下消失；
+    这里保持挂载并切换到退出动画，等动画结束（160ms，与 control-pop-out 时长一致）再卸载。
+  */
+  const [panelMounted, setPanelMounted] = useState(false);
   const [musicPlayerVisible, setMusicPlayerVisible] = useState(false);
   const [live2dVisible, setLive2dVisible] = useState(true);
   // next-themes 在服务端无法获取用户真实主题，挂载后再渲染主题相关图标
@@ -138,6 +145,18 @@ export default function ScrollToTop() {
     setShowThemeButton(prev => !prev);
   }, []);
 
+  // 面板挂载状态跟随展开态：展开立即挂载，收起延迟到退出动画结束再卸载
+  useEffect(() => {
+    if (showThemeButton) {
+      setPanelMounted(true);
+      return;
+    }
+    if (!panelMounted) return;
+
+    const timer = window.setTimeout(() => setPanelMounted(false), 160);
+    return () => window.clearTimeout(timer);
+  }, [showThemeButton, panelMounted]);
+
   const toggleMusicPlayer = useCallback(() => {
     const newVisibility = !musicPlayerVisible;
     setMusicPlayerVisibility(newVisibility);
@@ -156,7 +175,11 @@ export default function ScrollToTop() {
 
   return (
     <div
-      className={`fixed bottom-6 right-6 transition-all duration-300 cubic-bezier(0.4, 0, 0.2, 1) transform ${isAtTop ? 'translate-x-[150%] opacity-0 scale-90' : 'translate-x-0 opacity-100 scale-100'}`}
+      /* 恢复原有逻辑：页面处于顶部时整组向右收起，滚离顶部后滑出。
+         缓动沿用原意（0.4, 0, 0.2, 1），但写成合法的 Tailwind 任意值语法——
+         原先直接写 cubic-bezier(...) 不是合法类名，实际并未生效，
+         只是恰好与默认 ease 曲线相同才没有露出差异 */
+      className={`fixed bottom-6 right-6 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] transform ${isAtTop ? 'translate-x-[150%] opacity-0 scale-90' : 'translate-x-0 opacity-100 scale-100'}`}
       style={{
         zIndex: Z_INDEX.floatingControls,
         transformStyle: 'preserve-3d',
@@ -164,80 +187,80 @@ export default function ScrollToTop() {
       }}
     >
       <div className="flex flex-col space-y-2">
-        {/* Live2D 看板娘开关 */}
-        <button
-          onClick={toggleLive2D}
-          className={`${live2dVisible ? CONTROL_BTN_ACTIVE : CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-95 pointer-events-none'}`}
-          style={{
-            transitionDelay: showThemeButton ? '0.05s' : '0s',
-            display: showThemeButton ? 'flex' : 'none',
-          }}
-          aria-label={live2dVisible ? '隐藏天依' : '显示天依'}
-          title={live2dVisible ? '隐藏天依' : '显示天依'}
-        >
-          <FaceSmileIcon className={`h-5 w-5 ${!live2dVisible ? 'opacity-50' : ''}`} />
-          {!live2dVisible && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-6 h-0.5 bg-foreground/60 transform rotate-45"></div>
-            </div>
-          )}
-        </button>
+        {/* 设置面板：展开与收起都有动画。
+            展开：四个按钮从下往上逐个弹出（control-btn-reveal，延迟由 0.04s 递增到 0.16s）；
+            收起：统一快速淡出并轻微下移（control-btn-hide，160ms），
+            动画结束后由 panelMounted 卸载，避免按钮"啪"一下直接消失。
+            原实现用 display: none → flex 切换再配 opacity/translate 过渡，
+            display 变化会让过渡整段跳过，实际是瞬间闪现 */}
+        {panelMounted && (
+          <>
+            {/* Live2D 看板娘开关 */}
+            <button
+              onClick={toggleLive2D}
+              className={`${live2dVisible ? CONTROL_BTN_ACTIVE : CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'control-btn-reveal' : 'control-btn-hide'}`}
+              style={{ animationDelay: showThemeButton ? '0.16s' : '0s' }}
+              aria-label={live2dVisible ? '隐藏天依' : '显示天依'}
+              title={live2dVisible ? '隐藏天依' : '显示天依'}
+            >
+              <FaceSmileIcon className={`h-5 w-5 ${!live2dVisible ? 'opacity-50' : ''}`} />
+              {!live2dVisible && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-6 h-0.5 bg-foreground/60 transform rotate-45"></div>
+                </div>
+              )}
+            </button>
 
-        {/* 音乐播放器开关 */}
-        <button
-          onClick={toggleMusicPlayer}
-          className={`${musicPlayerVisible ? CONTROL_BTN_ACTIVE : CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-95 pointer-events-none'}`}
-          style={{
-            transitionDelay: showThemeButton ? '0.1s' : '0s',
-            display: showThemeButton ? 'flex' : 'none',
-          }}
-          aria-label={musicPlayerVisible ? '隐藏音乐播放器' : '显示音乐播放器'}
-          title={musicPlayerVisible ? '隐藏音乐播放器' : '显示音乐播放器'}
-        >
-          <MusicalNoteIcon className={`h-5 w-5 ${!musicPlayerVisible ? 'opacity-50' : ''}`} />
-          {!musicPlayerVisible && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-6 h-0.5 bg-foreground/60 transform rotate-45"></div>
-            </div>
-          )}
-        </button>
+            {/* 音乐播放器开关 */}
+            <button
+              onClick={toggleMusicPlayer}
+              className={`${musicPlayerVisible ? CONTROL_BTN_ACTIVE : CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'control-btn-reveal' : 'control-btn-hide'}`}
+              style={{ animationDelay: showThemeButton ? '0.12s' : '0s' }}
+              aria-label={musicPlayerVisible ? '隐藏音乐播放器' : '显示音乐播放器'}
+              title={musicPlayerVisible ? '隐藏音乐播放器' : '显示音乐播放器'}
+            >
+              <MusicalNoteIcon className={`h-5 w-5 ${!musicPlayerVisible ? 'opacity-50' : ''}`} />
+              {!musicPlayerVisible && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-6 h-0.5 bg-foreground/60 transform rotate-45"></div>
+                </div>
+              )}
+            </button>
 
-        {/* 烟花按钮 */}
-        <button
-          onClick={startFireworks}
-          className={`${CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-95 pointer-events-none'}`}
-          style={{
-            transitionDelay: showThemeButton ? '0.15s' : '0s',
-            display: showThemeButton ? 'flex' : 'none',
-          }}
-          aria-label="放烟花"
-          title="放烟花"
-        >
-          <SparklesIcon className="h-5 w-5" />
-        </button>
+            {/* 烟花按钮 */}
+            <button
+              onClick={startFireworks}
+              className={`${CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'control-btn-reveal' : 'control-btn-hide'}`}
+              style={{ animationDelay: showThemeButton ? '0.08s' : '0s' }}
+              aria-label="放烟花"
+              title="放烟花"
+            >
+              <SparklesIcon className="h-5 w-5" />
+            </button>
 
-        {/* 主题切换 */}
-        <button
-          onClick={toggleTheme}
-          className={`${CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-95 pointer-events-none'}`}
-          style={{
-            transitionDelay: showThemeButton ? '0.2s' : '0s',
-            display: showThemeButton ? 'flex' : 'none',
-          }}
-          aria-label="切换主题"
-          title={mounted ? (theme === 'dark' ? '切换到浅色模式' : '切换到深色模式') : '切换到深色模式'}
-        >
-          {mounted ? (theme === 'dark' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />) : <SunIcon className="h-5 w-5" />}
-        </button>
+            {/* 主题切换 */}
+            <button
+              onClick={toggleTheme}
+              className={`${CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110 ${showThemeButton ? 'control-btn-reveal' : 'control-btn-hide'}`}
+              style={{ animationDelay: showThemeButton ? '0.04s' : '0s' }}
+              aria-label="切换主题"
+              title={mounted ? (theme === 'dark' ? '切换到浅色模式' : '切换到深色模式') : '切换到深色模式'}
+            >
+              {mounted ? (theme === 'dark' ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />) : <SunIcon className="h-5 w-5" />}
+            </button>
+          </>
+        )}
 
-        {/* 设置按钮 */}
+        {/* 设置按钮：展开时图标转 90° 作为状态指示——横排滑块变成竖排，
+            与下方弹出的控件方向一致，也让"已展开"有明确的视觉反馈 */}
         <button
           onClick={toggleThemeButton}
           className={`${CONTROL_BTN_BASE} shadow-card transition-all duration-300 transform hover:scale-110`}
           aria-label="设置"
+          aria-expanded={showThemeButton}
           title="设置"
         >
-          <AdjustmentsHorizontalIcon className="h-5 w-5" />
+          <AdjustmentsHorizontalIcon className={`h-5 w-5 transition-transform duration-300 ${showThemeButton ? 'rotate-90' : ''}`} />
         </button>
 
         {/* 回到顶部 */}

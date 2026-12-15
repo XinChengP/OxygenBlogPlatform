@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MOTION_DISTANCE, MOTION_DURATION } from '@/utils/motion';
 import { categories, getRandomCoverUrl } from '@/setting/blogSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
@@ -40,6 +40,9 @@ interface ClientBlogsPageProps {
 
 export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagCount }: ClientBlogsPageProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  /* framer-motion 的动画由 JS 写入内联样式，不受 globals.css 的
+     prefers-reduced-motion 规则约束，这里单独门控 */
+  const shouldReduceMotion = useReducedMotion();
   const [urlReady, setUrlReady] = useState(false);
   const { containerStyle, isBackgroundEnabled } = useBackgroundStyle('blogs');
   // 互动统计（浏览量）：一次批量请求，供卡片角标使用；接口不可用时为空对象，角标自动隐藏
@@ -309,10 +312,12 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                       实测把 LCP 从约 1s 推到 7s。
                       保留轻微缩放/上移，画面仍有入场感但不影响 LCP。
                     */
-                    initial={{ opacity: 1, scale: 0.97, y: MOTION_DISTANCE }}
+                    initial={shouldReduceMotion ? false : { opacity: 1, scale: 0.97, y: MOTION_DISTANCE }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.97, y: -MOTION_DISTANCE }}
-                    whileHover={{ y: -3 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.97, y: -MOTION_DISTANCE }}
+                    whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+                    /* 按下反馈：触摸端没有 hover，点击到跳转之间需要一次视觉确认 */
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
                     transition={{ duration: MOTION_DURATION, layout: { duration: MOTION_DURATION } }}
                     onMouseEnter={() => handlePostHover(post)}
                     onMouseLeave={handlePostLeave}
