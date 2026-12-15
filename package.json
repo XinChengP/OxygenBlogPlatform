@@ -41,6 +41,7 @@
     "dompurify": "^3.4.17",
     "framer-motion": "^12.23.24",
     "fuse.js": "^7.5.0",
+    "gifenc": "^1.0.3",
     "gray-matter": "^4.0.3",
     "hast-util-sanitize": "^5.0.2",
     "highlight.js": "^11.11.1",

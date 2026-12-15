@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Download, X, TriangleAlert } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
+import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { copyrightConfig } from '@/setting/blogSetting';
 import { Z_INDEX } from '@/utils/zIndex';
 
@@ -70,6 +71,18 @@ const LAYOUT = {
 
 const FONT_FAMILY = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 
+/*
+  动图导出参数（仅封面为 GIF 时启用）
+
+  尺寸取 1x 逻辑尺寸的 0.83 倍（750×1000）：
+  PNG 是 1800×2400，若 GIF 用同尺寸，逐帧调色板＋逐帧数据会让文件涨到几十 MB，
+  750 宽在微信/QQ 转发场景清晰度足够，体积通常 1~3MB。
+  帧数上限 20：超长 GIF 均匀抽帧、帧延时累加，总时长不变但体积可控。
+*/
+const GIF_W = 750;
+const GIF_H = 1000;
+const GIF_MAX_FRAMES = 20;
+
 export default function ShareCardModal({
   open,
   onClose,
@@ -85,9 +98,18 @@ export default function ShareCardModal({
   const qrBoxRef = useRef<HTMLDivElement | null>(null);
   /** 生成的 PNG 对象 URL，用于预览与下载 */
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  /** 生成的 GIF 对象 URL（仅封面为动图时产生） */
+  const [gifUrl, setGifUrl] = useState<string | null>(null);
+  /** 动图生成中状态（体积较大，编码需要几秒） */
+  const [gifGenerating, setGifGenerating] = useState(false);
+  /** 动图生成失败（浏览器不支持 WebCodecs / 拉取失败），失败后隐藏动图入口 */
+  const [gifFailed, setGifFailed] = useState(false);
   /** 导出失败（画布被跨域封面污染）时的降级提示 */
   const [exportError, setExportError] = useState(false);
   const [generating, setGenerating] = useState(false);
+
+  /** 封面是否为 GIF 动图：决定是否提供动图导出入口 */
+  const isGifCover = Boolean(coverImage && /\.gif(?:\?|#|$)/i.test(coverImage));
 
   // 弹窗打开时绘制；封面异步加载完成后补绘一次
   useEffect(() => {
@@ -137,9 +159,60 @@ export default function ShareCardModal({
     // imageUrl 变化不触发重绘；上次生成的 objectUrl 在 effect 清理或下次生成时回收
   }, [open, title, excerpt, category, date, coverImage, articleUrl]);
 
-  // 关闭时释放预览图
+  /*
+    动图导出：封面为 GIF 时，解码每一帧再逐帧合成卡片，最后编码回 GIF
+
+    与 PNG 预览并行执行，不阻塞静态图先展示；
+    生成失败（浏览器不支持 WebCodecs、拉取失败、解码异常）时静默降级，
+    只保留 PNG 按钮，不影响原有体验。
+  */
   useEffect(() => {
-    if (!open) setImageUrl(null);
+    if (!open || !isGifCover) return;
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    const build = async () => {
+      setGifGenerating(true);
+      setGifFailed(false);
+      try {
+        const qrCanvas = qrBoxRef.current?.querySelector('canvas') ?? null;
+        const blob = await buildGifCard({
+          title,
+          excerpt,
+          category,
+          date,
+          articleUrl,
+          coverImage: coverImage as string,
+          qrCanvas,
+        });
+        if (cancelled) return;
+        if (blob) {
+          objectUrl = URL.createObjectURL(blob);
+          setGifUrl(objectUrl);
+        } else {
+          setGifFailed(true);
+        }
+      } catch {
+        if (!cancelled) setGifFailed(true);
+      } finally {
+        if (!cancelled) setGifGenerating(false);
+      }
+    };
+
+    void build();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, isGifCover, coverImage, title, excerpt, category, date, articleUrl]);
+
+  // 关闭时释放预览图与动图
+  useEffect(() => {
+    if (!open) {
+      setImageUrl(null);
+      setGifUrl(null);
+    }
   }, [open]);
 
   // Esc 关闭
@@ -157,6 +230,15 @@ export default function ShareCardModal({
     const link = document.createElement('a');
     link.href = imageUrl;
     link.download = `share-${slug}.png`;
+    link.click();
+  };
+
+  /** 下载动图版分享卡（封面为 GIF 时可用） */
+  const handleGifDownload = () => {
+    if (!gifUrl) return;
+    const link = document.createElement('a');
+    link.href = gifUrl;
+    link.download = `share-${slug}.gif`;
     link.click();
   };
 
@@ -225,8 +307,8 @@ export default function ShareCardModal({
               </div>
             </div>
 
-            {/* 操作区 */}
-            <div className="mt-4 flex items-center gap-3">
+            {/* 操作区：封面为 GIF 时同时提供动图导出入口 */}
+            <div className="mt-4 flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleDownload}
@@ -238,10 +320,23 @@ export default function ShareCardModal({
                 <Download className="w-4 h-4" aria-hidden="true" />
                 保存图片
               </button>
-              <p className="flex-1 text-xs text-muted-foreground leading-relaxed">
-                微信内长按图片即可转发；电脑端也可右键另存为
-              </p>
+              {isGifCover && !gifFailed && (
+                <button
+                  type="button"
+                  onClick={handleGifDownload}
+                  disabled={!gifUrl}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-sm font-medium
+                             text-primary-strong transition-colors hover:bg-primary/20
+                             disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  {gifGenerating ? '动图生成中…' : '保存动图'}
+                </button>
+              )}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+              微信内长按图片即可转发；电脑端也可右键另存为
+            </p>
 
             {exportError && (
               <p className="mt-3 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
@@ -267,7 +362,8 @@ interface DrawOptions {
   date: string;
   /** 文章绝对链接：页脚展示域名 */
   articleUrl: string;
-  coverImg: HTMLImageElement | null;
+  /** 封面图：PNG 导出传 <img>，GIF 导出传 ImageBitmap，两者都带 width/height */
+  coverImg: HTMLImageElement | ImageBitmap | null;
   /** 弹窗内隐藏的二维码源 canvas（QRCodeCanvas 渲染产物） */
   qrCanvas: HTMLCanvasElement | null;
 }
@@ -318,7 +414,11 @@ function drawCard(canvas: HTMLCanvasElement, options: DrawOptions): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  // 按 canvas 实际宽度与逻辑宽度的比例缩放：
+  // PNG 导出是 1800 宽（2x），GIF 导出是 750 宽（0.83x），
+  // 统一由比例推导，drawCard 无需感知导出格式
+  const ratio = canvas.width / CARD_W;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, CARD_W, CARD_H);
 
   // ---- 渐变背景 + 装饰圆 ----
@@ -488,6 +588,117 @@ function loadCoverImage(coverImage: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+/**
+ * 生成动图分享卡（封面为 GIF 时）
+ *
+ * 思路：用 WebCodecs 的 ImageDecoder 解出 GIF 每一帧，
+ * 逐帧重绘整张卡片（封面换成当前帧），再用 gifenc 编码回 GIF。
+ *
+ * 限制与取舍：
+ * - 输出 750×1000：GIF 每帧都要独立调色板，用 1800×2400 同尺寸文件会到几十 MB，
+ *   750 宽在微信/QQ 转发场景清晰度足够
+ * - 最多 20 帧：超长 GIF 均匀抽帧，帧延时累加，总时长不变但体积大减
+ * - ImageDecoder 属于 WebCodecs API，浏览器不支持时返回 null，调用方降级为仅 PNG
+ *
+ * @returns GIF Blob；任何环节失败（不支持 / 拉取失败 / 解码异常）均返回 null
+ */
+async function buildGifCard(options: {
+  title: string;
+  excerpt: string;
+  category: string;
+  date: string;
+  articleUrl: string;
+  coverImage: string;
+  qrCanvas: HTMLCanvasElement | null;
+}): Promise<Blob | null> {
+  // 浏览器不支持 WebCodecs 图像解码：放弃动图，保留 PNG
+  if (typeof ImageDecoder === 'undefined') return null;
+
+  /*
+    拉取封面原始数据：
+    站内封面直接用相对路径请求——开发环境页面在 localhost，而 NEXT_PUBLIC_SITE_URL
+    指向线上域名，拼成绝对地址会变成跨域请求，被 CSP 的 connect-src 拦截；
+    相对路径始终与页面同源，开发/生产都无需额外放行。
+    外链封面保持原样（需要目标站允许 CORS，否则任何导出方式都无法读取）。
+  */
+  const response = await fetch(options.coverImage);
+  if (!response.ok) return null;
+  const buffer = await response.arrayBuffer();
+
+  const decoder = new ImageDecoder({ data: buffer, type: 'image/gif' });
+  await decoder.tracks.ready;
+  const track = decoder.tracks.selectedTrack;
+  if (!track || !track.frameCount) return null;
+
+  const total = track.frameCount;
+  // 抽帧步长：帧数太多时均匀抽样，配合下方延时累加保持总时长不变
+  const step = Math.max(1, Math.ceil(total / GIF_MAX_FRAMES));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = GIF_W;
+  canvas.height = GIF_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  const encoder = GIFEncoder();
+  /*
+    全局共享调色板：首帧量化一次，所有帧复用同一张调色板。
+
+    若每帧独立 quantize，同一块背景渐变在相邻帧里会被量化到略有差异的颜色上，
+    播放 GIF 时背景会一帧帧「变色闪烁」；
+    共用调色板后，相同像素永远映射到相同索引，背景保持完全稳定。
+  */
+  let sharedPalette: number[][] | null = null;
+
+  for (let index = 0; index < total; index += step) {
+    // 累加被跳过帧的时长，抽帧后播放速度仍与原 GIF 一致
+    let delayMs = 0;
+    let frameBitmap: ImageBitmap | null = null;
+    for (let j = index; j < Math.min(index + step, total); j++) {
+      const { image } = await decoder.decode({ frameIndex: j });
+      delayMs += image.duration ? image.duration / 1000 : 100;
+      if (j === index) {
+        frameBitmap = await createImageBitmap(image);
+      }
+      // VideoFrame 用完立即释放，避免长 GIF 累积显存
+      image.close();
+    }
+    if (!frameBitmap) continue;
+
+    // 用当前帧重绘整张卡片：文字、页脚、二维码每帧一致，
+    // 整卡重绘逻辑最简单，也不会出现局部合成误差累积
+    drawCard(canvas, {
+      title: options.title,
+      excerpt: options.excerpt,
+      category: options.category,
+      date: options.date,
+      articleUrl: options.articleUrl,
+      coverImg: frameBitmap,
+      qrCanvas: options.qrCanvas,
+    });
+
+    const { data } = ctx.getImageData(0, 0, GIF_W, GIF_H);
+    // 首帧量化出共享调色板，后续帧直接复用（见上方 sharedPalette 注释）
+    if (!sharedPalette) {
+      sharedPalette = quantize(data, 256);
+    }
+    const indexed = applyPalette(data, sharedPalette);
+    encoder.writeFrame(indexed, GIF_W, GIF_H, {
+      palette: sharedPalette,
+      delay: Math.max(20, Math.round(delayMs)),
+    });
+    frameBitmap.close();
+  }
+
+  encoder.finish();
+  // encoder.bytes() 的类型是 Uint8Array<ArrayBufferLike>，与 BlobPart 不兼容（TS 5.7 泛型化），
+  // 复制到普通 ArrayBuffer 支撑的数组再建 Blob
+  const bytes = encoder.bytes();
+  const out = new Uint8Array(bytes.length);
+  out.set(bytes);
+  return new Blob([out], { type: 'image/gif' });
 }
 
 /** 按像素宽度折行，最多 maxLines 行，超出补省略号 */

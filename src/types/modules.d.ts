@@ -31,6 +31,48 @@ declare module '@/setting/blogSetting' {
   export function getRandomCoverShareUrl(postKey: string, size?: RandomCoverSize): string;
 }
 
+/**
+ * gifenc：轻量 GIF 编码器（分享卡片动图导出用）
+ * 包内未自带类型声明，这里按官方 API 形状补齐
+ */
+declare module 'gifenc' {
+  /** RGBA 像素数据（Uint8ClampedArray / Uint8Array / 普通数组均可） */
+  type PixelData = Uint8Array | Uint8ClampedArray | number[];
+  /** 调色板：每个颜色为 [r, g, b] 三元组，最多 256 个 */
+  type Palette = number[][];
+
+  /** 量化：从 RGBA 像素中提取最多 maxColors 种颜色作为调色板 */
+  export function quantize(rgba: PixelData, maxColors?: number, options?: Record<string, unknown>): Palette;
+  /** 把每个像素映射到调色板索引，得到 GIF 帧的索引数据 */
+  export function applyPalette(rgba: PixelData, palette: Palette, format?: string): Uint8Array;
+
+  export interface GIFEncoderInstance {
+    /** 写入一帧；同一 encoder 内共用传入的调色板 */
+    writeFrame(
+      index: Uint8Array,
+      width: number,
+      height: number,
+      options?: {
+        palette?: Palette;
+        /** 帧延时（毫秒） */
+        delay?: number;
+        transparent?: boolean;
+        transparentIndex?: number;
+        /** 循环次数，0 表示无限循环 */
+        repeat?: number;
+        first?: boolean;
+        dispose?: number;
+      }
+    ): void;
+    /** 结束写入，必须在 bytes() 前调用 */
+    finish(): void;
+    /** 输出完整 GIF 字节流 */
+    bytes(): Uint8Array;
+  }
+
+  export function GIFEncoder(options?: { auto?: boolean; initialCapacity?: number }): GIFEncoderInstance;
+}
+
 declare module '@/hooks/useBackgroundStyle' {
   type PageType = 'home' | 'blogs' | 'about' | 'blog-detail' | 'archive' | 'guestbook' | 'tools' | 'gallery' | 'friends' | 'links' | 'music';
   
