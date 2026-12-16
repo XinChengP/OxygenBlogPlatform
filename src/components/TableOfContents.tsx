@@ -207,13 +207,20 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
             默认三个按钮（设置 / 回到顶部 / 转到页底）共占 24px ~ 172px 的高度区间。
             因此这里把按钮抬到 180px（172px 上限再加 8px 间隙），使其恰好位于按钮组正上方，
             两者不再互相遮挡；横向仍保持 right-4，视觉上与本页其他浮动元素对齐。
+
+            抽屉打开时隐藏：抽屉宽占屏幕一半并从右侧滑入，会覆盖这个按钮所在的区域，
+            而按钮层级（z-50）高于抽屉（z-30），原先会浮在抽屉内容之上形成遮挡；
+            抽屉头部已有独立的关闭按钮，此时它也是冗余入口。
+            保留 DOM 不卸载，是因为关闭抽屉后要把焦点归还给它（mobileTriggerRef）；
+            用 inert 同时移出键盘焦点顺序，避免透明按钮仍能被 Tab 选中。
           */
-          className={getGlassStyle("fixed bottom-[180px] right-4 z-50 w-12 h-12 rounded-full shadow-lg border flex items-center justify-center transition-all duration-200 hover:shadow-xl")}
+          inert={isOpen}
+          className={`${getGlassStyle("fixed bottom-[180px] right-4 z-50 w-12 h-12 rounded-full shadow-lg border flex items-center justify-center transition-all duration-200 hover:shadow-xl")} ${
+            isOpen ? 'opacity-0 pointer-events-none scale-90' : 'opacity-100 scale-100'
+          }`}
         >
           <svg
-            className={`w-5 h-5 text-foreground/70 transition-transform duration-300 ${
-              isOpen ? 'rotate-90' : ''
-            }`}
+            className="w-5 h-5 text-foreground/70"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
