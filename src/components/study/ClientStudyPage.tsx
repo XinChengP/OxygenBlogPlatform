@@ -1,17 +1,28 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import { CalendarCheck, Flame, Trophy, Clock, BookOpen } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import DeferredMount from '@/components/core/DeferredMount';
 import HeatmapCalendar from './HeatmapCalendar';
-import StudyTrendChart from './StudyTrendChart';
 import { containerVariants } from '@/utils/animationVariants';
 import type { StudyLog, StudyStats } from '@/types/studyLog';
 import type { MaimemoStats } from '@/types/maimemo';
-import MaimemoCard from './MaimemoCard';
 import { STUDY_MOOD_META } from './studyMood';
+
+// recharts 约 275KB，配合下方 DeferredMount 在图表接近视口时才加载对应 chunk，
+// 静态 import 会让它跟着页面首屏一起下载，延迟渲染并不能省掉这部分体积。
+const StudyTrendChart = dynamic(() => import('./StudyTrendChart'), {
+  loading: () => <div className="h-[220px] rounded-xl bg-muted/20 animate-pulse" />,
+});
+
+// 墨墨卡片内含 recharts 柱状图，与趋势图共用同一份图表库。
+// 改为与趋势图一致的按需加载，避免静态 import 把 recharts 带回首屏。
+const MaimemoCard = dynamic(() => import('./MaimemoCard'), {
+  loading: () => <div className="h-64 rounded-xl bg-muted/20 animate-pulse" />,
+});
 
 /**
  * 学习打卡页面（客户端）
@@ -142,7 +153,9 @@ export default function ClientStudyPage({ logs, stats, maimemoStats }: ClientStu
             </motion.div>
 
             {/* 没有打卡记录时墨墨数据仍可能有效，这里用独立卡片兜底展示 */}
-            <MaimemoCard initialStats={maimemoStats ?? null} />
+            <DeferredMount minHeight={280}>
+              <MaimemoCard initialStats={maimemoStats ?? null} />
+            </DeferredMount>
           </>
         ) : (
           <div className="space-y-6">
@@ -336,8 +349,10 @@ export default function ClientStudyPage({ logs, stats, maimemoStats }: ClientStu
                 </div>
               </div>
 
-              {/* 英语背单词：嵌入模式，作为面板的第四个分区 */}
-              <MaimemoCard embedded initialStats={maimemoStats ?? null} />
+              {/* 英语背单词：嵌入模式，作为面板的第四个分区（图表库接近视口再挂载） */}
+              <DeferredMount minHeight={320}>
+                <MaimemoCard embedded initialStats={maimemoStats ?? null} />
+              </DeferredMount>
             </motion.section>
 
             {/*

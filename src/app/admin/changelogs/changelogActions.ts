@@ -8,7 +8,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
-import { Changelog, ChangelogType, parseFrontMatter, calculateAchievements, countPlainChars } from '@/types/changelogTypes';
+import { Changelog, ChangelogType, calculateAchievements, countPlainChars } from '@/types/changelogTypes';
+import { parseFrontMatter } from '@/utils/frontMatterUtils';
 
 // 日志文件存储目录
 const CHANGELOGS_DIR = path.join(process.cwd(), 'src', 'content', 'changelogs');

@@ -2,8 +2,15 @@
 import React, { useEffect, useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRef } from "react";
+import dynamic from "next/dynamic";
 import { cn } from "@/utils/cn";
-import { SparklesCore } from "@/components/ui/sparkles";
+
+// 粒子只用于悬停时的星光效果，@tsparticles 体积约 173KB，
+// 改为首次悬停时才加载，避免关于页首屏为此付出带宽与主线程开销。
+const SparklesCore = dynamic(
+  () => import("@/components/ui/sparkles").then((mod) => mod.SparklesCore),
+  { ssr: false }
+);
 
 export const Cover = ({
   children,

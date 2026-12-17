@@ -1,10 +1,12 @@
 /**
  * 开发日志类型定义和纯函数
  * 此文件不包含任何 Node.js 模块依赖，可安全在客户端使用
+ *
+ * 注意：不要把 parseFrontMatter 之类的服务端解析函数重新导出到这里。
+ * 它依赖 gray-matter → js-yaml → esprima，一旦被客户端组件间接引用，
+ * 会把约 180KB 的 YAML/JS 解析器带进 /changelogs 的首屏 chunk。
+ * 需要解析 front matter 的调用方请直接从 @/utils/frontMatterUtils 导入。
  */
-
-// 重新导出 front matter 解析函数
-export { parseFrontMatter } from '@/utils/frontMatterUtils';
 
 /**
  * 开发日志类型定义

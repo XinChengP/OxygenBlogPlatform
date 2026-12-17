@@ -8,7 +8,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import rehypeSlug from 'rehype-slug';
-import ThemeAwareCodeBlock from '@/components/blogs/ThemeAwareCodeBlock';
+import BlogCodeBlock from '@/components/blogs/BlogCodeBlock';
 import BlogArticleImage from '@/components/blogs/BlogArticleImage';
 import BlogArticleIframe from '@/components/blogs/BlogArticleIframe';
 import {
@@ -145,7 +145,7 @@ export default function ServerBlogMarkdown({ content }: { content: string }) {
           if (match) {
             const language = normalizeLanguage(match[1]);
             return (
-              <ThemeAwareCodeBlock
+              <BlogCodeBlock
                 code={code}
                 language={language}
                 displayName={getLanguageDisplayName(language)}
