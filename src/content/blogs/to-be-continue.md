@@ -41,7 +41,7 @@ language: "zh-CN"
 &emsp;&emsp;听首歌吧。“悟已往之不谏，知来者之可追”，总是要朝前看的，未来也会像封面那样绚丽而又多彩的，对吧
 
 <iframe 
-  src="//player.bilibili.com/player.html?isOutside=true&aid=584147439&bvid=BV1Z64y1F7o5&cid=222945282&p=1" 
+  src="https://player.bilibili.com/player.html?aid=584147439&bvid=BV1Z64y1F7o5&cid=222945282&page=1&danmaku=0&autoplay=0" 
   scrolling="no" 
   frameborder="no" 
   framespacing="0" 

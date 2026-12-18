@@ -15,7 +15,7 @@ seriesOrder: 3
 ## B站视频
 
 <iframe 
-  src="https://player.bilibili.com/player.html?bvid=BV1uzBqYxEWv&page=1&as_wide=1&high_quality=1&danmaku=0&autoplay=0" 
+  src="https://player.bilibili.com/player.html?aid=113525833859455&bvid=BV1uzBqYxEWv&cid=26902331760&page=1&danmaku=0&autoplay=0" 
   scrolling="no" 
   frameborder="no" 
   framespacing="0" 

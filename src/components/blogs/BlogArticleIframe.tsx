@@ -39,8 +39,13 @@ export default function BlogArticleIframe({
     };
   }, [iframeRefs]);
 
-  // 将字符串 "true" 转换为布尔值 true，确保传递布尔值给React属性
-  const shouldAllowFullScreen = allowfullscreen === 'true' || allowfullscreen === true;
+  // rehype 对无值属性（如 Markdown 中的 `allowfullscreen`）解析为空字符串，
+  // 只要属性存在即视为允许全屏，避免移动端全屏能力被误关。
+  const shouldAllowFullScreen =
+    allowfullscreen === true ||
+    allowfullscreen === '' ||
+    allowfullscreen === 'true' ||
+    allowfullscreen === 'allowfullscreen';
 
   // B站视频特殊处理 - 使用专用组件处理
   const isBilibiliVideo = src?.includes('player.bilibili.com');

@@ -19,7 +19,8 @@ import {
 } from '@heroicons/react/24/outline';
 
 
-import 'katex/dist/katex.min.css';
+// KaTeX 样式按需加载：见下方 mounted 后的 useEffect，仅在正文确实含公式时引入，
+// 避免所有文章页首屏都携带约 25KB 的公式样式表。
 // 静态引入：与 guestbook 同理，twikoo-theme.css 随 lazy 组件异步加载会触发
 // "preload 未使用"警告，提到首屏 CSS 后消除。
 import '@/components/twikoo-theme.css';
@@ -342,6 +343,18 @@ export default function ClientBlogDetail({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  /*
+    KaTeX 样式按需加载：
+    正文由 ServerBlogMarkdown 在构建期渲染，含公式时会生成 .katex 元素。
+    没有公式的文章（目前绝大多数）无需下载约 25KB 的公式样式表；
+    切换文章时重新检查一次，保证站内跳转到含公式文章也能正确加载。
+  */
+  useEffect(() => {
+    if (document.querySelector('.katex')) {
+      void import('katex/dist/katex.min.css');
+    }
+  }, [blog.slug]);
 
   // 阅读进度条：监听滚动实时计算文章阅读百分比
   // 说明：使用 requestAnimationFrame 节流 + 仅在数值变化时才 setState，

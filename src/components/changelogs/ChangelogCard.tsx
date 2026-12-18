@@ -1,7 +1,6 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import {
   Changelog,
   ChangelogType,
@@ -120,9 +119,6 @@ function ChangelogCard({
 }: ChangelogCardProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
-  /* framer-motion 的动画是 JS 写入的内联样式，不受 globals.css 的
-     prefers-reduced-motion 规则约束，需要在此单独门控 */
-  const shouldReduceMotion = useReducedMotion();
 
   // 成就排序结果只依赖 achievements，避免每次父组件渲染都重新排序
   const sortedAchievements = useMemo(
@@ -167,21 +163,18 @@ function ChangelogCard({
 
   return (
     /*
-      入场动画与博客/工具/友链卡片保持同一套节奏：
-      opacity 0→1 + 上移 20px 归位，0.4s；错峰延迟单帧 0.04s、封顶 0.3s。
-      用 motion.article 而不是 CSS keyframes：站点其它列表卡片都由 Framer Motion 驱动，
-      统一实现后动效参数只改一处，也能和「加载更多」时的新卡片自然衔接。
+      入场/悬停/按压动画全部由 globals.css 的 .changelog-card-in / .changelog-card 驱动：
+      原实现用 framer-motion，仅这一个组件就让 /changelogs 首屏多下载约 41KB(gzip) 的
+      动画库；改为纯 CSS 后与导航下拉、首页入场保持一致，也天然遵循
+      prefers-reduced-motion（Electron 桌面端除外）。
+
+      动效参数沿用原值：入场 opacity 0→1 + 上移 20px 归位 0.4s ease-out，
+      错峰延迟单帧 0.04s、封顶 0.3s；悬停上移 3px，按下 scale 0.995。
     */
-    <motion.article
+    <article
       id={`changelog-${changelog.id}`}
-      className="group/item relative pb-5 pl-9 scroll-mt-24 sm:pl-12"
-      initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.4,
-        delay: Math.min(index * 0.04, 0.3),
-        ease: 'easeOut',
-      }}
+      className="changelog-card-in group/item relative pb-5 pl-9 scroll-mt-24 sm:pl-12"
+      style={{ animationDelay: `${Math.min(index * 0.04, 0.3)}s` }}
     >
       {/*
         时间轴节点：外圈用类型色描边，内圈实心点。
@@ -211,13 +204,9 @@ function ChangelogCard({
         />
       </span>
 
-      {/* 卡片主体：悬停位移交给 Framer Motion（y: -3，与全站卡片一致），
-          CSS 过渡只负责阴影与边框，避免同一个位移被两套过渡重复驱动 */}
-      <motion.div
-        className="group/card relative overflow-hidden rounded-xl border border-border/80 bg-card/85 shadow-card backdrop-blur-md transition-[box-shadow,border-color] duration-300 hover:border-primary/30 hover:shadow-card-hover supports-[backdrop-filter]:bg-card/70"
-        whileHover={shouldReduceMotion ? undefined : { y: -3, transition: { duration: 0.3, ease: 'easeOut' } }}
-        /* 按下反馈：触摸端没有 hover，整卡点击展开需要一次视觉确认 */
-        whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
+      {/* 卡片主体：悬停上移与按压缩放由 .changelog-card 的 CSS 过渡驱动 */}
+      <div
+        className="changelog-card group/card relative overflow-hidden rounded-xl border border-border/80 bg-card/85 shadow-card backdrop-blur-md hover:border-primary/30 hover:shadow-card-hover supports-[backdrop-filter]:bg-card/70"
       >
         {/* 顶部一条类型色渐隐高光：比整块彩色边框更克制，又能区分类型 */}
         <span
@@ -419,8 +408,8 @@ function ChangelogCard({
             </div>
           )}
         </div>
-      </motion.div>
-    </motion.article>
+      </div>
+    </article>
   );
 }
 

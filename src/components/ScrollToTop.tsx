@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { ChevronUpIcon, ChevronDownIcon, SunIcon, MoonIcon, AdjustmentsHorizontalIcon, MusicalNoteIcon, SparklesIcon, FaceSmileIcon } from '@heroicons/react/24/outline';
@@ -117,6 +117,31 @@ export default function ScrollToTop() {
     return () => fireworksEngine.stop();
   }, []);
 
+  // 控制组节点的真实渲染高度，供文章大纲按钮动态避让。
+  // 用 ResizeObserver 而不是写死按钮数 × 高度：设置面板逐项弹出、
+  // 返回顶部/底部按钮禁用态等都会改变整组占用的纵向空间。
+  const controlsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = controlsRef.current;
+    if (!el) return;
+
+    const publishHeight = () => {
+      // 写回 documentElement 上的 CSS 变量，同页其他浮动元素（文章大纲按钮）
+      // 读取后即可始终浮在本控制组上方，无需各自维护一份魔法数字。
+      document.documentElement.style.setProperty('--floating-controls-height', `${el.offsetHeight}px`);
+    };
+
+    publishHeight();
+    const observer = new ResizeObserver(publishHeight);
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--floating-controls-height');
+    };
+  }, []);
+
   useEffect(() => {
     fireworksEngine.stop();
   }, [pathname]);
@@ -175,6 +200,7 @@ export default function ScrollToTop() {
 
   return (
     <div
+      ref={controlsRef}
       /* 恢复原有逻辑：页面处于顶部时整组向右收起，滚离顶部后滑出。
          缓动沿用原意（0.4, 0, 0.2, 1），但写成合法的 Tailwind 任意值语法——
          原先直接写 cubic-bezier(...) 不是合法类名，实际并未生效，

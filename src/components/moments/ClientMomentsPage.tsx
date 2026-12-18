@@ -6,6 +6,7 @@ import TimeProgressWidget from './TimeProgressWidget';
 import TodoWidget from './TodoWidget';
 import { getAvatarPath, name } from '@/setting/AboutSetting';
 import type { TodoConfig } from '@/types/todo';
+import { Coffee } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Live2DMessageHelper } from '@/utils/live2dMessageManager';
 import { useAiSourceHashJump } from '@/utils/aiSourceJump';
@@ -84,7 +85,10 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
               if (allItems.length === 0) {
                 return (
                   /* 空状态：内容流卡片改近实色，圆角统一 xl，阴影引用令牌 */
-                  <div className="p-6 rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card text-center">
+                  <div className="p-10 rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card text-center">
+                    <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary/25 to-primary/5 flex items-center justify-center">
+                      <Coffee className="w-8 h-8 text-primary/70" aria-hidden="true" />
+                    </div>
                     <h3 className="text-xl font-semibold mb-2">暂无动态</h3>
                     <p className="text-muted-foreground">还没有发布任何动态，快来添加第一条吧！</p>
                   </div>
@@ -180,8 +184,8 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
 
           {/* 右边：预留小组件（30%宽度） */}
           <div className="lg:w-3/12 max-w-md space-y-6">
-            {/* 关于我卡片：侧栏卡片保留毛玻璃，圆角统一 xl、阴影引用令牌 */}
-            <div className="p-6 rounded-xl border transition-[box-shadow,border-color] duration-300 backdrop-blur-md bg-card/90 border-border shadow-card supports-[backdrop-filter]:bg-card/75">
+            {/* 关于我卡片：侧栏卡片统一走全站玻璃令牌 glass-card-strong，圆角统一 xl */}
+            <div className="p-6 rounded-xl border glass-card-strong">
               <div className="text-center mb-4">
                 <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/about`} className="block w-20 h-20 rounded-full mx-auto mb-4 overflow-hidden border-2 border-primary/30 shadow-card hover:shadow-card-hover transition-shadow">
                   <img 
@@ -232,8 +236,8 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
 
 
 
-            {/* 公告板：内容流卡片改近实色，圆角统一 xl，阴影引用令牌 */}
-            <div className="p-4 rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card">
+            {/* 公告板：侧栏卡片统一走全站玻璃令牌 glass-card-strong，圆角统一 xl */}
+            <div className="p-4 rounded-xl border glass-card-strong">
               <h3 className="text-lg font-semibold flex items-center gap-2 mb-3">
                 <span className="w-2 h-6 bg-primary rounded-full"></span>
                 公告板
@@ -243,8 +247,8 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
               </div>
             </div>
 
-            {/* 日历小组件：内容流卡片改近实色，圆角统一 xl，阴影引用令牌 */}
-            <div className="p-6 rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card">
+            {/* 日历小组件：侧栏卡片统一走全站玻璃令牌 glass-card-strong，圆角统一 xl */}
+            <div className="p-6 rounded-xl border glass-card-strong">
               <div className="calendar">
                 <div className="text-center mb-4">
                   <div className="text-lg font-medium">{new Date().getFullYear()}年 {new Date().toLocaleString('zh-CN', { month: 'long' })}</div>

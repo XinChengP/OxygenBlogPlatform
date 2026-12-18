@@ -855,8 +855,8 @@ function ClientChangelogsPage({ changelogs, generatedAt }: ClientChangelogsPageP
             {/* 空状态 / 分组时间线 */}
             {changelogs.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border/80 bg-card/50 px-6 py-14 text-center backdrop-blur-sm">
-                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary/25 to-primary/5 text-primary/70">
+                  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4l3 2" />
                     <circle cx="12" cy="12" r="9" strokeWidth={1.8} />
                   </svg>
@@ -866,8 +866,8 @@ function ClientChangelogsPage({ changelogs, generatedAt }: ClientChangelogsPageP
               </div>
             ) : filteredChangelogs.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border/80 bg-card/50 px-6 py-14 text-center backdrop-blur-sm">
-                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary/25 to-primary/5 text-primary/70">
+                  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 5h18l-7 8v6l-4 2v-8L3 5z" />
                   </svg>
                 </span>

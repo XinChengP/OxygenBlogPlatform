@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { CalendarDays, CalendarRange, Moon, Sun, type LucideIcon } from 'lucide-react';
 
 /**
@@ -104,26 +103,25 @@ export default function TimeProgressWidget() {
       
       {/* 进度条背景 */}
       <div className="h-3 w-full bg-muted/60 rounded-full overflow-hidden shadow-inner">
-        {/* 进度条填充 */}
-        <motion.div
+        {/* 进度条填充：宽度变化用 CSS transition 驱动（原用 framer-motion，
+            仅这一条进度条就让 /moments 首屏多加载约 41KB(gzip) 的动画库）。
+            首次加载走 1s ease-out 入场，之后每秒更新走 0.3s 线性过渡。 */}
+        <div
           className="h-full rounded-full shadow-sm"
-          style={{ 
+          style={{
             backgroundColor: color,
-            boxShadow: `0 0 8px ${color}33`
+            boxShadow: `0 0 8px ${color}33`,
+            width: `${progress}%`,
+            transition: isInitialLoaded ? 'width 0.3s linear' : 'width 1s ease-out',
           }}
-          initial={isInitialLoaded ? false : { width: 0, opacity: 0 }}
-          animate={{ width: `${progress}%`, opacity: 1 }}
-          transition={isInitialLoaded ? 
-            { duration: 0.3, ease: 'linear' } : // 后续更新时使用平滑过渡
-            { duration: 1, ease: 'easeOut' }  // 第一次加载时的入场动画
-          }
         />
       </div>
     </div>
   );
 
+  // 外壳统一走全站玻璃令牌 glass-card-strong，悬停阴影沿用原有效果
   return (
-    <div className="p-6 rounded-xl border transition-all duration-300 backdrop-blur-md bg-card/90 border-border/60 shadow-card hover:shadow-card-hover supports-[backdrop-filter]:bg-card/75">
+    <div className="p-6 rounded-xl border glass-card-strong transition-[box-shadow,border-color] duration-300 hover:shadow-card-hover">
       {/* 进度条列表 */}
       <div className="space-y-1">
         <ProgressBar

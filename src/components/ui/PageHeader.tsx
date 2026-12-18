@@ -1,14 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion, Variants } from 'framer-motion';
-import {
-  MOTION_DISTANCE,
-  MOTION_DURATION,
-  MOTION_DURATION_SLOW,
-  MOTION_EASE,
-  MOTION_STAGGER,
-} from '@/utils/motion';
 
 /**
  * 页面标题组件的属性接口
@@ -44,15 +36,21 @@ interface PageHeaderProps {
 /**
  * 统一的页面标题组件
  * 提供美观的标题和描述展示，支持动画效果和多种样式配置
- * 
+ *
+ * 入场动画由 globals.css 的 .page-header-enter / .page-header-item 驱动：
+ * 原实现为了页头入场引入 framer-motion（容器 -14px→0，子项 14px→0 错峰 60ms），
+ * 但仅依赖页头动效的页面（/changelogs、/moments）会因此首屏多下载
+ * 约 41KB(gzip) 的动画库；改为纯 CSS 后与首页入场、日志卡片保持同一套节奏。
+ * 文字在动画前后 opacity 始终为 1，静态 HTML 首帧即计入 LCP，不拖慢首屏。
+ *
  * @example
  * // 基础用法
  * <PageHeader title="博客文章" description="分享技术心得" />
- * 
+ *
  * @example
  * // 大尺寸标题
  * <PageHeader title="博客文章" description="分享技术心得" size="lg" />
- * 
+ *
  * @example
  * // 带分隔线
  * <PageHeader title="画廊" description="精选图片集" showDivider />
@@ -106,34 +104,13 @@ export default function PageHeader({
   const config = sizeConfig[size];
   const gradientClass = gradientConfig[gradientStyle];
 
-  /* 入场参数统一走 src/utils/motion.ts：
-     页头是整页门面，容器用慢档 0.55s，子项用标准档 0.35s；
-     位移收敛到 14px，避免标题从上方大距离滑入造成"闪一下"的观感。
-
-     hidden 态的 opacity 必须是 1：静态导出时页头文字就是首屏 LCP，
-     若初始 opacity:0，浏览器要等 framer-motion 水合后才把它算作已绘制，
-     实测移动端 LCP 被推到 5~6 秒。只保留位移，文字首帧就可见。 */
-  const containerVariants: Variants = {
-    hidden: { opacity: 1, y: animate ? -MOTION_DISTANCE : 0 },
-    visible: { 
-      opacity: 1, 
-      y: 0,
-      transition: {
-        duration: MOTION_DURATION_SLOW,
-        ease: MOTION_EASE,
-        staggerChildren: MOTION_STAGGER,
-      },
-    },
-  };
-
-  const itemVariants: Variants = {
-    hidden: { opacity: 1, y: animate ? MOTION_DISTANCE : 0 },
-    visible: { 
-      opacity: 1, 
-      y: 0,
-      transition: { duration: MOTION_DURATION, ease: MOTION_EASE },
-    },
-  };
+  /* 入场参数与 src/utils/motion.ts 保持一致：
+     容器 0.55s、子项 0.35s、位移 14px、缓动 cubic-bezier(0.22, 1, 0.36, 1)、
+     子项错峰 60ms（图标 → 标题 → 描述 → 分隔线）。 */
+  const enterClass = animate ? 'page-header-enter' : '';
+  const itemClass = animate ? 'page-header-item' : '';
+  const itemDelay = (step: number): React.CSSProperties | undefined =>
+    animate ? { animationDelay: `${(step * 0.06).toFixed(2)}s` } : undefined;
 
   // 渲染图标
   const renderIcon = () => {
@@ -142,41 +119,35 @@ export default function PageHeader({
     // 如果是字符串（emoji）
     if (typeof icon === 'string') {
       return (
-        <motion.span 
-          className="text-3xl md:text-4xl drop-shadow-lg"
-          variants={itemVariants}
-          initial="hidden"
-          animate="visible"
+        <span
+          className={`text-3xl md:text-4xl drop-shadow-lg ${itemClass}`}
+          style={itemDelay(0)}
         >
           {icon}
-        </motion.span>
+        </span>
       );
     }
 
     // 如果是React节点（Lucide图标等）
     return (
-      <motion.div 
-        className={`${config.icon} text-primary drop-shadow-lg`}
-        variants={itemVariants}
-        initial="hidden"
-        animate="visible"
+      <div
+        className={`${config.icon} text-primary drop-shadow-lg ${itemClass}`}
+        style={itemDelay(0)}
       >
         {icon}
-      </motion.div>
+      </div>
     );
   };
 
   return (
-    <motion.div
+    <div
       className={`
         ${centered ? 'text-center' : 'text-left'}
         ${showBackground ? 'relative' : ''}
         dark:bg-transparent
+        ${enterClass}
         ${className}
       `}
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
     >
       {/* 装饰性背景 */}
       {showBackground && (
@@ -197,7 +168,7 @@ export default function PageHeader({
       {/* 标题区域 */}
       <div className={`flex items-center justify-center ${config.gap} ${config.marginBottom}`}>
         {renderIcon()}
-        <motion.h1
+        <h1
           className={`
             font-heading
             ${config.title}
@@ -209,17 +180,18 @@ export default function PageHeader({
                drop-shadow 作用于合成后的字形像素，是渐变字在插画背景上的有效分离手段 */
             drop-shadow-[0_2px_5px_rgba(12,40,85,0.45)]
             dark:drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]
+            ${itemClass}
             ${titleClassName}
           `}
-          variants={itemVariants}
+          style={itemDelay(1)}
         >
           {title}
-        </motion.h1>
+        </h1>
       </div>
 
       {/* 描述文字 */}
       {description && (
-        <motion.p
+        <p
           className={`
             ${config.description}
             text-muted-foreground
@@ -229,23 +201,24 @@ export default function PageHeader({
             /* 灰字压在云/夜空上对比弱：亮色加白色光晕托底，暗色加深色投影 */
             drop-shadow-[0_1px_2px_rgba(255,255,255,0.85)]
             dark:drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]
+            ${itemClass}
             ${descriptionClassName}
           `}
-          variants={itemVariants}
+          style={itemDelay(2)}
         >
           {description}
-        </motion.p>
+        </p>
       )}
 
       {/* 分隔线 */}
       {showDivider && (
-        <motion.div
-          className="mt-6 flex justify-center"
-          variants={itemVariants}
+        <div
+          className={`mt-6 flex justify-center ${itemClass}`}
+          style={itemDelay(3)}
         >
           <div className="w-20 h-1 bg-gradient-to-r from-transparent via-primary to-transparent rounded-full opacity-60" />
-        </motion.div>
+        </div>
       )}
-    </motion.div>
+    </div>
   );
 }

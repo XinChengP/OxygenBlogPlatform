@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { MOTION_DISTANCE, MOTION_DURATION } from '@/utils/motion';
+import { MOTION_DISTANCE, MOTION_DURATION, MOTION_STAGGER } from '@/utils/motion';
 import { categories, getRandomCoverUrl } from '@/setting/blogSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { getAssetPath } from '@/utils/assetUtils';
@@ -318,7 +318,16 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                     whileHover={shouldReduceMotion ? undefined : { y: -3 }}
                     /* 按下反馈：触摸端没有 hover，点击到跳转之间需要一次视觉确认 */
                     whileTap={shouldReduceMotion ? undefined : { scale: 0.995 }}
-                    transition={{ duration: MOTION_DURATION, layout: { duration: MOTION_DURATION } }}
+                    /* 逐项错峰：前 8 项按 MOTION_STAGGER 依次入场，
+                       再往后统一钳到 0.48s，长列表末尾也不会等太久。
+                       首帧仍是不透明的（见下方 initial 注释），LCP 不受影响。 */
+                    transition={{
+                      duration: MOTION_DURATION,
+                      layout: { duration: MOTION_DURATION },
+                      delay: shouldReduceMotion
+                        ? 0
+                        : Math.min(index, 8) * MOTION_STAGGER,
+                    }}
                     onMouseEnter={() => handlePostHover(post)}
                     onMouseLeave={handlePostLeave}
                     // 告诉 DOM 级悬停监听：这张卡片的悬停消息已由组件接管，别再弹一条
@@ -439,7 +448,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                         {post.tags && post.tags.length > 0 && (
                           <div className="flex flex-wrap gap-2 mb-4">
                             {post.tags.slice(0, 3).map((tag) => (
-                              <span key={tag} className="bg-muted text-muted-foreground px-2 py-1 rounded-full text-xs font-medium border border-border">{tag}</span>
+                              <span key={tag} className="bg-muted text-muted-foreground px-2 py-1 rounded-full text-xs font-medium border border-border transition-all duration-200 group-hover:border-primary/40 hover:text-primary hover:border-primary/60 hover:bg-primary/10 hover:scale-105">{tag}</span>
                             ))}
                           </div>
                         )}

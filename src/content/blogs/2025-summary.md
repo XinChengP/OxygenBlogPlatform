@@ -125,7 +125,7 @@ seriesOrder: 1
 
 用v3调了《笨鸥》，一窍不通就上手还是太勉强了。
 <iframe 
-  src="https://player.bilibili.com/player.html?bvid=BV1q1q6BeExk&page=1&as_wide=1&high_quality=1&danmaku=0&autoplay=0"
+  src="https://player.bilibili.com/player.html?aid=115752522748784&bvid=BV1q1q6BeExk&cid=34869546266&page=1&danmaku=0&autoplay=0"
   scrolling="no"
   frameborder="no"
   framespacing="0"

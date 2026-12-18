@@ -43,7 +43,22 @@ export default function SettingsPage() {
   };
 
   if (!mounted) {
-    return null;
+    // 水合前给一个与正式页面结构相近的骨架，避免整页闪空
+    return (
+      <div className="min-h-screen pt-20">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="animate-pulse bg-card/80 rounded-xl border border-border overflow-hidden">
+            <div className="h-20 bg-muted/60" />
+            <div className="p-6 space-y-5">
+              <div className="h-5 w-1/3 rounded bg-muted/70" />
+              <div className="h-16 rounded-lg bg-muted/50" />
+              <div className="h-16 rounded-lg bg-muted/50" />
+              <div className="h-16 rounded-lg bg-muted/50" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

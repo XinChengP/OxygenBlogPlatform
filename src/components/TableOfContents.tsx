@@ -201,21 +201,20 @@ export default function TableOfContents({ items }: TableOfContentsProps) {
           aria-label={isOpen ? '关闭文章目录' : '打开文章目录'}
           aria-expanded={isOpen}
           aria-controls="article-toc"
-          /*
-            位置说明：不能沿用 bottom-6，否则会与右下角全局的 ScrollToTop 按钮组重叠。
-            全局按钮组横向占用 right-6（24px）至 68px，纵向自底部 24px 起向上堆叠，
-            默认三个按钮（设置 / 回到顶部 / 转到页底）共占 24px ~ 172px 的高度区间。
-            因此这里把按钮抬到 180px（172px 上限再加 8px 间隙），使其恰好位于按钮组正上方，
-            两者不再互相遮挡；横向仍保持 right-4，视觉上与本页其他浮动元素对齐。
-
-            抽屉打开时隐藏：抽屉宽占屏幕一半并从右侧滑入，会覆盖这个按钮所在的区域，
-            而按钮层级（z-50）高于抽屉（z-30），原先会浮在抽屉内容之上形成遮挡；
-            抽屉头部已有独立的关闭按钮，此时它也是冗余入口。
-            保留 DOM 不卸载，是因为关闭抽屉后要把焦点归还给它（mobileTriggerRef）；
-            用 inert 同时移出键盘焦点顺序，避免透明按钮仍能被 Tab 选中。
-          */
           inert={isOpen}
-          className={`${getGlassStyle("fixed bottom-[180px] right-4 z-50 w-12 h-12 rounded-full shadow-lg border flex items-center justify-center transition-all duration-200 hover:shadow-xl")} ${
+          /*
+            位置说明：右下角的 ScrollToTop 控制组会把自己占据的纵向高度发布到
+            --floating-controls-height（见 ScrollToTop.tsx 里的 ResizeObserver）。
+            这里直接读取该变量并留出 24px（控制组 bottom-6）+ 16px 呼吸空间，
+            因此设置面板逐项弹出、按钮数量变化时本按钮都会自动上移避让，
+            不再依赖写死的 bottom-[180px]。变量缺失时回退到 180px 旧值。
+
+            外观与控制组按钮保持一致（right-6 / p-3 rounded-xl /
+            glass-card-strong / h-5 w-5 图标），使两者右边缘与尺寸严丝合缝，
+            视觉上像同一列按钮，而不是一个圆形大按钮压在方形小按钮旁边。
+          */
+          style={{ bottom: 'calc(var(--floating-controls-height, 180px) + 40px)' }}
+          className={`fixed right-6 z-50 p-3 rounded-xl border glass-card-strong text-foreground shadow-card hover:text-primary hover:border-primary/40 transition-all duration-200 hover:scale-110 ${
             isOpen ? 'opacity-0 pointer-events-none scale-90' : 'opacity-100 scale-100'
           }`}
         >

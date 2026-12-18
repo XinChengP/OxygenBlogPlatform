@@ -15,7 +15,7 @@ seriesOrder: 2
 ## B站本家
 
 <iframe 
-  src="https://player.bilibili.com/player.html?bvid=BV1uYmfYGE4o&page=1&as_wide=1&high_quality=1&danmaku=0&autoplay=0" 
+  src="https://player.bilibili.com/player.html?aid=113486994605700&bvid=BV1uYmfYGE4o&cid=26774799444&page=1&danmaku=0&autoplay=0" 
   scrolling="no" 
   frameborder="no" 
   framespacing="0" 

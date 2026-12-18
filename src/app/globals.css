@@ -64,7 +64,7 @@
     opacity: 1;
     }
   100% {
-    transform: rotate(var(--angle)) translateX(-500px);
+    transform: rotate(var(--angle)) translateX(calc(-1 * var(--travel, 500px)));
     opacity: 0;
     }
   }
@@ -435,6 +435,17 @@ body.not-found footer {
 
 /* 自定义滚动条样式 */
 /* Chrome, Safari and Opera */
+/* 文本选中：用天依蓝主题色，替换浏览器默认的蓝底，细节更统一 */
+::selection {
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+  color: var(--foreground);
+}
+
+/* 暗色下略提高对比，选中文字依然清晰 */
+.dark ::selection {
+  background: color-mix(in srgb, var(--primary) 42%, transparent);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -1391,6 +1402,101 @@ body {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none !important;
+  }
+}
+
+/**
+ * 开发日志卡片动效
+ *
+ * 入场：opacity 0→1 + 上移 20px 归位，0.4s ease-out；
+ * 错峰延迟由组件内联 animationDelay 提供（单帧 0.04s、封顶 0.3s）。
+ * 悬停上移 3px、按下 scale 0.995。
+ *
+ * 原实现使用 framer-motion，但该库仅此卡片在 /changelogs 首屏同步加载，
+ * 约 41KB(gzip)；改为纯 CSS 后首屏不再需要下载动画库。
+ * 减少动态效果时关闭位移动画（Electron 桌面端保持完整动效）。
+ */
+@keyframes changelog-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.changelog-card-in {
+  animation: changelog-card-in 0.4s ease-out both;
+}
+
+.changelog-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+@media (hover: hover) {
+  .changelog-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+.changelog-card:active {
+  transform: scale(0.995);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.electron) .changelog-card-in {
+    animation: none;
+  }
+
+  html:not(.electron) .changelog-card,
+  html:not(.electron) .changelog-card:hover,
+  html:not(.electron) .changelog-card:active {
+    transition: none;
+    transform: none;
+  }
+}
+
+/**
+ * 页头入场动效（PageHeader）
+ *
+ * 与 src/utils/motion.ts 的参数保持一致：
+ * 容器 0.55s 从 -14px 归位；子项 0.35s 从 +14px 归位，错峰 60ms。
+ * 只做位移、不做透明度变化，保证首屏标题在静态 HTML 中始终可见（LCP）。
+ * 原实现使用 framer-motion，纯页头页面（/changelogs、/moments）会为此
+ * 首屏多下载约 41KB(gzip)；改为 CSS 后不再需要动画库。
+ */
+@keyframes page-header-enter {
+  from {
+    transform: translateY(-14px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes page-header-item {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.page-header-enter {
+  animation: page-header-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-header-item {
+  animation: page-header-item 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.electron) .page-header-enter,
+  html:not(.electron) .page-header-item {
+    animation: none;
   }
 }
 

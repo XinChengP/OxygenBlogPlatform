@@ -19,6 +19,28 @@ const RX1 = 0.745;             // 风之光丝右端点，贴合右侧人物发�
 const FLARE = { x: 0.06, y: 0.626 }; // 左侧水面高光点
 const STAR_COLORS = ['#e8f6ff', '#cfe9ff', '#ffffff', '#a8d8ff'];
 
+/*
+ * 夜间模式收敛系数。
+ *
+ * canvas 位于 BackgroundLayer 的黑色遮罩之上：暗色模式背景被压暗后，
+ * 若发光特效仍用白天亮度，风丝和丝带波浪会像荧光笔一样“浮”在暗背景上，
+ * 非常违和。这里按材质分别处理——天空发光大幅减弱，水面月光柔化，
+ * 星星反而略微提亮，更接近真实夜景。
+ */
+const NIGHT = {
+  star: 1.12,
+  cloud: 0.55,
+  wind: 0.22,
+  glint: 0.45,
+  sparkle: 0.5,
+  flare: 0.4,
+  ripple: 0.45,
+  ribbon: 0.24,
+  dust: 0.4,
+} as const;
+
+type NightKind = keyof typeof NIGHT;
+
 const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value);
 
 interface Star {
@@ -246,12 +268,13 @@ export function mountHomeFx(
   let lastFrame = 0;
   let destroyed = false;
   let surfaceVisible = true;
+  let dark = document.documentElement.classList.contains('dark');
+  let nightBlend = dark ? 1 : 0; // 主题切换时平滑过渡，避免特效亮度突变
   let resizeFrame = 0;
   let sparkleTimer = 0.25;
   let rippleTimer = 3 + Math.random() * 3;
 
-  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // Electron 桌面端强制 motionReduced = false，始终播放完整动效
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');  // Electron 桌面端强制 motionReduced = false，始终播放完整动效
   let motionReduced = !isElectron() && motionQuery.matches;
 
   const stars: Star[] = [];
@@ -278,6 +301,23 @@ export function mountHomeFx(
 
   let resizeObserver: ResizeObserver | null = null;
   let surfaceObserver: IntersectionObserver | null = null;
+  let themeObserver: MutationObserver | null = null;
+
+  // 主题切换只改 documentElement 的 class，用 MutationObserver 跟随即可，
+  // 不需要在引擎里耦合 next-themes；system 主题由 next-themes 负责改 class。
+  function syncDarkClass() {
+    dark = document.documentElement.classList.contains('dark');
+  }
+
+  function onThemeClassChange() {
+    syncDarkClass();
+  }
+
+  // 夜间模式各材质亮度：白天为 1，夜间收敛到 NIGHT 配置。
+  // 每帧平滑逼近目标值，让主题切换时特效跟着背景一起渐变，不再瞬间刺眼。
+  function nightFactor(kind: NightKind) {
+    return 1 + (NIGHT[kind] - 1) * nightBlend;
+  }
 
   function updateGeometry() {
     const scale =
@@ -438,12 +478,13 @@ export function mountHomeFx(
   }
 
   function drawStars() {
+    const starIntensity = intensity * nightFactor('star');
     ctx.save();
     for (const star of stars) {
       const twinkle = 0.5 + 0.5 * Math.sin(time * star.speed + star.phase);
       const zoneWeight = 0.35 + 0.65 * star.x;
       const alpha = clamp01(
-        star.base * (0.35 + 0.65 * twinkle) * zoneWeight * intensity,
+        star.base * (0.35 + 0.65 * twinkle) * zoneWeight * starIntensity,
       );
       const x = star.x * width;
       const y = star.y * skyHeight;
@@ -473,6 +514,7 @@ export function mountHomeFx(
 
   function drawClouds(dt: number) {
     if (!cloudSprite) return;
+    const cloudIntensity = intensity * nightFactor('cloud');
 
     ctx.save();
     for (const cloud of clouds) {
@@ -485,7 +527,7 @@ export function mountHomeFx(
       const cloudY =
         cloud.y * skyHeight + Math.sin(time * 0.12 + cloud.phase) * skyHeight * 0.004;
 
-      ctx.globalAlpha = clamp01(cloud.alpha * intensity);
+      ctx.globalAlpha = clamp01(cloud.alpha * cloudIntensity);
       ctx.drawImage(
         cloudSprite,
         cloud.x * width - cloudWidth / 2,
@@ -510,7 +552,7 @@ export function mountHomeFx(
         if (cloudY > horizonY - skyHeight * 0.02) continue;
 
         const mirrorY = 2 * horizonY - cloudY;
-        ctx.globalAlpha = clamp01(cloud.alpha * 0.25 * intensity);
+        ctx.globalAlpha = clamp01(cloud.alpha * 0.25 * cloudIntensity);
         ctx.save();
         ctx.translate(cloud.x * width, mirrorY);
         ctx.scale(1, -1);
@@ -532,6 +574,7 @@ export function mountHomeFx(
   }
 
   function drawWind(dt: number) {
+    const windIntensity = intensity * nightFactor('wind');
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     ctx.lineCap = 'round';
@@ -547,7 +590,7 @@ export function mountHomeFx(
       const y = streak.y * skyHeight + Math.sin(time * 0.5 + streak.phase) * skyHeight * 0.006;
       const length = streak.len * width;
       const alpha = clamp01(
-        streak.alpha * intensity * (0.55 + 0.45 * Math.sin(time * 0.8 + streak.phase)),
+        streak.alpha * windIntensity * (0.55 + 0.45 * Math.sin(time * 0.8 + streak.phase)),
       );
 
       ctx.beginPath();
@@ -563,6 +606,7 @@ export function mountHomeFx(
 
   function drawGlints(dt: number) {
     if (!lineSprite) return;
+    const glintIntensity = intensity * nightFactor('glint');
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -581,7 +625,7 @@ export function mountHomeFx(
 
       const length = glint.len * width;
       const thickness = Math.max(1, rect.h * 0.0024);
-      ctx.globalAlpha = clamp01(glint.alpha * intensity);
+      ctx.globalAlpha = clamp01(glint.alpha * glintIntensity);
       ctx.drawImage(
         lineSprite,
         centerX - length / 2,
@@ -596,6 +640,8 @@ export function mountHomeFx(
   }
 
   function spawnRipple(x: number, y: number, power: number) {
+    // 波纹按自身节奏扩散；接近水面边界时的处理交给 drawRipples 做柔和淡出，
+    // 不在生成阶段硬压缩半径——那会让贴边的波纹突然缩小，看起来像抖动。
     ripples.push({
       x,
       y,
@@ -648,11 +694,28 @@ export function mountHomeFx(
   }
 
   function drawRipples() {
+    const rippleIntensity = intensity * nightFactor('ripple');
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
     for (const ripple of ripples) {
-      const alpha = Math.pow(clamp01(ripple.life), 1.5) * 0.55 * intensity;
+      // 越接近水面边界，透明度越平滑地衰减到 0，
+      // 让波纹在边缘自然消散，而不是被硬裁剪成一截一截（那样会抖）。
+      const rx = ripple.r;
+      const edge = Math.min(
+        (ripple.y - HORIZON) / 0.36,          // 上边到水平线（垂直方向）
+        (1 - ripple.y) / 0.36,               // 下边到图片底（垂直方向）
+        ripple.x * (rect.w / rect.h),        // 左边（水平方向）
+        (1 - ripple.x) * (rect.w / rect.h),  // 右边（水平方向）
+      );
+      // 在椭圆真正碰到边界前就淡到 0，过渡带 0.03 保证平滑无跳变
+      const edgeFade = clamp01((edge - rx) / 0.03);
+
+      const alpha =
+        Math.pow(clamp01(ripple.life), 1.5) *
+        0.55 *
+        rippleIntensity *
+        edgeFade;
       if (alpha <= 0.002) continue;
 
       const centerX = rect.x + ripple.x * rect.w;
@@ -718,6 +781,7 @@ export function mountHomeFx(
 
   function drawSparkles() {
     if (!lineSprite) return;
+    const sparkleIntensity = intensity * nightFactor('sparkle');
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -725,7 +789,7 @@ export function mountHomeFx(
 
     for (const sparkle of sparkles) {
       const envelope = Math.sin(Math.PI * (sparkle.life / sparkle.max));
-      const alpha = sparkle.alpha * envelope * intensity;
+      const alpha = sparkle.alpha * envelope * sparkleIntensity;
       if (alpha <= 0.004) continue;
 
       const x = sparkle.x * width;
@@ -751,16 +815,18 @@ export function mountHomeFx(
 
   function drawFlare() {
     if (!flareVisible || !flareSprite || !lineSprite || !lineVerticalSprite) return;
+    const flareIntensity = intensity * nightFactor('flare');
 
     const breathe = 0.6 + 0.4 * Math.sin(time * 0.55);
     const x = rect.x + FLARE.x * rect.w;
     const y = rect.y + FLARE.y * rect.h + Math.sin(time * 0.4) * rect.h * 0.002;
-    const radius = rect.h * (0.055 + 0.015 * breathe);
+    // 夜间把柔光范围收小，避免像探照灯一样把暗部照穿
+    const radius = rect.h * ((0.055 + 0.015 * breathe) * (1 - nightBlend * 0.25));
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
-    ctx.globalAlpha = clamp01(0.24 * breathe * intensity);
+    ctx.globalAlpha = clamp01(0.24 * breathe * flareIntensity);
     ctx.drawImage(
       flareSprite,
       x - radius * 2.2,
@@ -771,7 +837,7 @@ export function mountHomeFx(
 
     const half = rect.h * 0.2;
     const lineThickness = Math.max(1, rect.h * 0.002);
-    ctx.globalAlpha = clamp01(0.12 * breathe * intensity);
+    ctx.globalAlpha = clamp01(0.12 * breathe * flareIntensity);
     ctx.drawImage(
       lineSprite,
       x - half,
@@ -781,7 +847,7 @@ export function mountHomeFx(
     );
 
     const verticalHeight = rect.h * 0.07;
-    ctx.globalAlpha = clamp01(0.22 * breathe * intensity);
+    ctx.globalAlpha = clamp01(0.22 * breathe * flareIntensity);
     ctx.drawImage(
       lineVerticalSprite,
       x - lineThickness / 2,
@@ -804,6 +870,7 @@ export function mountHomeFx(
   }
 
   function drawRibbons() {
+    const ribbonIntensity = intensity * nightFactor('ribbon');
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     ctx.lineCap = 'round';
@@ -822,7 +889,7 @@ export function mountHomeFx(
         else ctx.lineTo(x, y);
       }
 
-      const alpha = clamp01(line.alpha * intensity * 0.75);
+      const alpha = clamp01(line.alpha * ribbonIntensity * 0.75);
       // 用两层描边替代 canvas shadowBlur，成本更低
       ctx.strokeStyle = `rgba(130, 205, 255, ${(alpha * 0.35).toFixed(3)})`;
       ctx.lineWidth = line.width + 3;
@@ -838,7 +905,7 @@ export function mountHomeFx(
         const y = rect.y + ribbonY(line, u) * rect.h;
         const fade = Math.pow(Math.sin(Math.PI * u), 0.8);
 
-        ctx.fillStyle = `rgba(226, 248, 255, ${clamp01(0.45 * fade * intensity).toFixed(3)})`;
+        ctx.fillStyle = `rgba(226, 248, 255, ${clamp01(0.45 * fade * ribbonIntensity).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(x, y, Math.max(1, rect.h * 0.0016), 0, TAU);
         ctx.fill();
@@ -863,12 +930,13 @@ export function mountHomeFx(
   }
 
   function drawDust() {
+    const dustIntensity = intensity * nightFactor('dust');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
     for (const particle of dust) {
       const flicker = 0.55 + 0.45 * Math.sin(time * 1.6 + particle.phase);
-      const alpha = Math.max(0, particle.alpha * flicker * intensity);
+      const alpha = Math.max(0, particle.alpha * flicker * dustIntensity);
       const radius = Math.max(0.5, particle.size * (rect.h / 700));
 
       ctx.fillStyle = `rgba(198, 240, 255, ${alpha.toFixed(3)})`;
@@ -925,6 +993,13 @@ export function mountHomeFx(
     const dt = Math.min(elapsed / 1000, 0.05);
     lastFrame = now;
     time += dt;
+
+    // 主题切换时让亮度平滑过渡，而不是瞬间跳变（500ms 与 CSS theme-transitioning 对齐）
+    const nightTarget = dark ? 1 : 0;
+    const step = Math.min(1, dt / 0.5);
+    nightBlend += (nightTarget - nightBlend) * step;
+    if (Math.abs(nightTarget - nightBlend) < 0.001) nightBlend = nightTarget;
+
     draw(dt);
   }
 
@@ -989,6 +1064,8 @@ export function mountHomeFx(
     resizeObserver = null;
     surfaceObserver?.disconnect();
     surfaceObserver = null;
+    themeObserver?.disconnect();
+    themeObserver = null;
 
     document.removeEventListener('visibilitychange', onVisibilityChange);
     motionQuery.removeEventListener('change', onMotionChange);
@@ -1037,6 +1114,13 @@ export function mountHomeFx(
   window.visualViewport?.addEventListener('resize', scheduleResize);
   document.addEventListener('visibilitychange', onVisibilityChange);
   motionQuery.addEventListener('change', onMotionChange);
+  if (typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(onThemeClassChange);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
 
   syncRunning();
 
