@@ -6,7 +6,9 @@ export interface ToolItem {
   icon: string; // 图标键名，对应 tools 页的 TOOL_ICON_MAP（统一 Lucide 线性图标）
   isActive: boolean; // 是否已经开发完成
   path?: string; // 如果已开发完成，提供路径；外部工具存放完整网址
-  external?: boolean; // 是否为外部链接（如 GitHub 仓库），为 true 时新标签页打开
+  external?: boolean; // 是否为外部链接，为 true 时新标签页打开
+  externalKind?: 'repo' | 'site'; // 外部链接类型：repo=GitHub 仓库（默认），site=外部网站工具（按钮文案与图标更贴合「使用」语义）
+  author?: string; // 工具作者署名（可选），配置后会在卡片简介下方展示
   repoUrl?: string; // 站内工具对应的源码仓库地址（外部工具直接用 path，无需配置）
   featured?: boolean; // 是否为特色工具
 }
@@ -49,6 +51,20 @@ export const availableTools: ToolItem[] = [
     icon: 'music',
     isActive: true,
     path: '/tools/guess-song',
+    featured: true
+  },
+  {
+    // 洛克王国页游天梯宠物速度表（外部网页工具，托管于 TRAE 站点，非 GitHub 仓库）
+    // 标记 featured 使其进入上方特色工具区，并紧跟「天依猜歌」之后展示
+    id: 'roco-speed-sheet',
+    name: '洛克王国天梯速度表',
+    description: '汇总天梯常用宠物 5 种速度口径，支持按魔力值筛选与宠物名搜索，附性格推荐',
+    icon: 'gauge',
+    isActive: true,
+    path: 'https://37qiv0oyfmi7fijqksx.traesite.cn/',
+    external: true,
+    externalKind: 'site',
+    author: '@武媚娘望城头',
     featured: true
   },
   {

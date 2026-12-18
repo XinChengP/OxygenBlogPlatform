@@ -11,6 +11,21 @@ type MarkdownIframeProps = React.ComponentPropsWithoutRef<'iframe'> & {
 // 懒加载 BilibiliIframe 组件
 const BilibiliIframe = lazy(() => import('@/components/BilibiliIframe'));
 
+/** B 站视频元信息（标题 / UP 主 / 时长秒），按 bvid 登记，用于封面展示。 */
+const BILIBILI_META: Record<string, { title: string; up: string; duration: number }> = {
+  BV1uzBqYxEWv: { title: '【洛天依/星尘】沸雪煮相思 [戏腔][原创曲]', up: 'Newbiao好梦一场', duration: 199 },
+  BV1q1q6BeExk: { title: '【洛天依v3 cover】笨鸥', up: '第233号滑稽', duration: 282 },
+  BV1stjJz9Ehw: { title: '【洛天依原创】笨鸥【应答组】', up: '純白', duration: 282 },
+  BV1D142147io: { title: '《未命名.docx》【洛天依原创】', up: '星葵', duration: 214 },
+  BV1uYmfYGE4o: { title: '【洛天依原创】星球卑', up: '丨闹闹丶丨', duration: 198 },
+  BV1Z64y1F7o5: { title: '【洛天依原创】你总要有些', up: '初繁言', duration: 279 },
+};
+
+function getBilibiliMeta(src: string) {
+  const match = src.match(/[?&]bvid=([^&]+)/);
+  return match ? BILIBILI_META[decodeURIComponent(match[1])] : undefined;
+}
+
 /**
  * 博客正文内嵌 iframe（客户端交互件）
  *
@@ -63,6 +78,7 @@ export default function BlogArticleIframe({
         <BilibiliIframe
           src={src}
           allowFullScreen={shouldAllowFullScreen}
+          meta={getBilibiliMeta(src)}
         />
       </Suspense>
     );

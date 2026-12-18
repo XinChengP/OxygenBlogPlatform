@@ -19,6 +19,8 @@ import {
   HardDriveDownload,
   ListChecks,
   Film,
+  Gauge,
+  ExternalLink,
   Wrench,
   ArrowUpRight,
   ArrowRight,
@@ -56,6 +58,7 @@ const TOOL_ICON_MAP: Record<string, LucideIcon> = {
   'hard-drive': HardDriveDownload,
   'list-checks': ListChecks,
   film: Film,
+  gauge: Gauge,
 };
 
 const DEFAULT_TOOL_ICON = Wrench;
@@ -105,6 +108,11 @@ function ToolCard({ tool, index }: ToolCardProps) {
   // 仓库地址：站内工具用 repoUrl，外部工具用 path
   const repoHref = tool.repoUrl ?? (tool.external ? tool.path : undefined);
 
+  /* 外部网站类工具（externalKind: 'site'）与 GitHub 仓库类外部工具区分展示：
+     网站类按钮文案为「前往使用」、右上角用外链图标，
+     避免把网页工具误标成「前往仓库」 */
+  const isSiteLink = tool.external && tool.externalKind === 'site';
+
   /* 底部按钮行按工具类型分流：
      - 站内工具 + repoUrl：左侧「立即使用」主按钮 + 右侧「前往仓库」次按钮并排
      - 站内工具无 repoUrl：仅「立即使用」
@@ -119,7 +127,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
       + " transition-[background-color,border-color,transform] duration-200"
       + " flex items-center justify-center gap-2";
 
-    // 外部工具：主按钮即仓库链接，无需第二个按钮
+    // 外部工具：主按钮即工具地址，无需第二个按钮
     if (tool.external) {
       return (
         <a
@@ -128,7 +136,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
           rel="noopener noreferrer"
           className={primaryClass}
         >
-          <span>前往仓库</span>
+          <span>{isSiteLink ? '前往使用' : '前往仓库'}</span>
           <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
         </a>
       );
@@ -191,19 +199,31 @@ function ToolCard({ tool, index }: ToolCardProps) {
             href={repoHref}
             target="_blank"
             rel="noopener noreferrer"
-            title="查看源码仓库"
-            aria-label={`查看 ${tool.name} 的源码仓库`}
+            title={isSiteLink ? '打开外部网站' : '查看源码仓库'}
+            aria-label={isSiteLink ? `打开 ${tool.name} 外部网站` : `查看 ${tool.name} 的源码仓库`}
             className="ml-auto p-2 rounded-md text-muted-foreground
                        hover:text-primary hover:bg-primary/10
                        transition-colors duration-200"
           >
-            <GitHubIcon className="w-5 h-5" />
+            {/* 网站类外链用外链图标，GitHub 仓库继续用 GitHub 图标 */}
+            {isSiteLink ? (
+              <ExternalLink className="w-5 h-5" strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <GitHubIcon className="w-5 h-5" />
+            )}
           </a>
         )}
       </div>
-      <p className="text-sm text-muted-foreground mb-4">
+      {/* 配置了作者时收紧简介下间距，避免简介与作者行之间出现多余空白 */}
+      <p className={`text-sm text-muted-foreground ${tool.author ? 'mb-1' : 'mb-4'}`}>
         {tool.description}
       </p>
+      {/* 作者署名：仅配置了 author 的工具展示，未配置的工具不占额外高度 */}
+      {tool.author && (
+        <p className="text-xs text-muted-foreground mb-4">
+          作者：{tool.author}
+        </p>
+      )}
       {/* 按钮行：flex 容器让按钮并排且等宽（无次按钮时主按钮占满整行）；
           mt-auto 吸收简介剩余空间，强制按钮行贴住卡片底部 */}
       <div className="flex gap-2 mt-auto">

@@ -1,12 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Play, Tv } from 'lucide-react';
+import { Clock, ExternalLink, Play, Tv, User } from 'lucide-react';
+
+export interface BilibiliVideoMeta {
+  title: string;
+  up: string;
+  duration: number;
+}
 
 interface BilibiliIframeProps {
   src: string;
   className?: string;
   allowFullScreen?: boolean;
+  meta?: BilibiliVideoMeta;
+}
+
+/** 秒 → m:ss */
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 /** 从播放器地址解析 bvid/cid，用于生成「在B站打开」链接。 */
@@ -42,6 +56,7 @@ export default function BilibiliIframe({
   src,
   className = '',
   allowFullScreen = true,
+  meta,
 }: BilibiliIframeProps) {
   const [hasError, setHasError] = useState(false);
   const [isActivated, setIsActivated] = useState(false);
@@ -112,19 +127,39 @@ export default function BilibiliIframe({
           className="group/cover relative block w-full overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
           aria-label="播放B站视频"
         >
-          <span className="relative block aspect-video w-full overflow-hidden bg-muted/40">
-            {/* 极简封面：一个 B 站小电视 + 播放键，一眼识别，零外链零破图 */}
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-              <span className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-[#fb7299] text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
-                <BilibiliMark className="h-11 w-11" />
-                <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-[#fb7299] text-white">
-                  <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                点击播放 B 站视频
+          <span className="relative flex min-h-36 w-full items-center gap-4 overflow-hidden bg-muted/40 p-5 sm:min-h-40 sm:gap-5 sm:p-6">
+            {/* B 站小电视标识 + 播放键角标 */}
+            <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#fb7299] text-white transition-transform duration-200 group-hover:scale-105 sm:h-20 sm:w-20">
+              <BilibiliMark className="h-9 w-9 sm:h-11 sm:w-11" />
+              <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-[#fb7299] text-white">
+                <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />
               </span>
             </span>
+
+            {meta ? (
+              <span className="min-w-0 flex-1 space-y-1.5">
+                <span className="line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground sm:text-lg">
+                  {meta.title}
+                </span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    {meta.up}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    {formatDuration(meta.duration)}
+                  </span>
+                </span>
+                <span className="block pt-0.5 text-xs font-medium text-primary-strong">
+                  点击播放 B 站视频 →
+                </span>
+              </span>
+            ) : (
+              <span className="flex-1 text-sm font-medium text-muted-foreground">
+                点击播放 B 站视频
+              </span>
+            )}
           </span>
         </button>
       ) : (
