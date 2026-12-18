@@ -112,8 +112,11 @@ const DEFAULT_PLAYLIST_ID = '14349636887';
 /** 单个 API 请求超时时间（毫秒） */
 const REQUEST_TIMEOUT_MS = 5000;
 
-/** localStorage 缓存键 */
-const CACHE_STORAGE_KEY = 'neteasePlaylistCache:v1';
+/** localStorage 缓存键（v2：封面地址升级为 640×640，旧缓存自动作废） */
+const CACHE_STORAGE_KEY = 'neteasePlaylistCache:v2';
+
+/** 在线封面请求尺寸：默认接口只返回 300（备用源甚至 90），640 才够唱片标签清晰显示 */
+const COVER_SIZE = '640';
 
 /** 缓存新鲜期（毫秒），与内存缓存保持一致 */
 const DEFAULT_CACHE_EXPIRE_MS = 5 * 60 * 1000;
@@ -300,6 +303,33 @@ class NeteasePlaylistService {
   }
 
   /**
+   * 升级 Meting 封面地址的分辨率
+   *
+   * 主接口（qijieya）支持 `size` 参数，默认 300×300，这里改为 640×640；
+   * 备用接口（injahow）忽略 size 且只能返回 90×90，此时保留原地址，
+   * 避免主接口故障时把备用源的封面也改坏。
+   *
+   * @param raw Meting 返回的原始 pic 地址
+   * @returns 高清封面地址（无法升级时返回原地址）
+   */
+  private upgradeCoverUrl(raw: string): string {
+    try {
+      const url = new URL(raw);
+      if (
+        url.hostname !== 'api.qijieya.cn' ||
+        !url.pathname.includes('/meting') ||
+        url.searchParams.get('type') !== 'pic'
+      ) {
+        return raw;
+      }
+      url.searchParams.set('size', COVER_SIZE);
+      return url.toString();
+    } catch {
+      return raw;
+    }
+  }
+
+  /**
    * 将 Meting API 歌曲数据转换为播放器可用的音频项
    * @param song Meting API 返回的歌曲数据
    * @returns 处理后的音频项
@@ -314,7 +344,7 @@ class NeteasePlaylistService {
       name: title.trim(),
       artist: artist.trim(),
       url: song.url.trim(),
-      cover: song.pic.trim(),
+      cover: this.upgradeCoverUrl(song.pic.trim()),
       // 歌词可选，如果存在则使用
       lrc: song.lrc ? song.lrc.trim() : undefined,
       // 标记来源为网易云，便于播放器区分
