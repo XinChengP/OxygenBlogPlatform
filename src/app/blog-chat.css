@@ -1,0 +1,311 @@
+/*
+ * 博客正文里的 QQ 聊天记录版式（全站共享底层样式）
+ *
+ * 用法：在 Markdown 文章里直接手写 .qc-window 结构即可，无需再内嵌 style。
+ * 约定：
+ * - 自己发送的消息加 .qc-msg-self（头像在文字后，会自动套用洛天依气泡）
+ * - 对方消息不加（头像在文字前，会自动套用清新安逸气泡）
+ * - 镜像只看发送方：自己的气泡不镜像，对方的气泡始终水平镜像（换皮肤也一样）
+ * - 对方气泡可能多样：给 .qc-bubble 加修饰类即可单独换皮，不依赖发送方，
+ *   例如 qc-bubble--tianyi（洛天依）、qc-bubble--qingxin（清新安逸镜像）；
+ *   新增皮肤时按下方「气泡皮肤」的规则追加修饰类与关键帧
+ * - 时间分隔用 .qc-time，系统提示用 .qc-system，表情图用 .qc-sticker
+ * - 聊天区图片务必带 data-no-lightbox 与 data-no-webp：前者退出正文灯箱，
+ *   后者让头像、表情包等装饰图保持原图，不参与 WebP 响应式转换
+ *
+ * 气泡素材位于 public/qq-bubble/，九宫格参数与 100ms/帧的装饰动画见下方规则。
+ */
+
+/* 聊天窗口外框 */
+.qc-window {
+  max-width: 720px;
+  margin: 24px auto;
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #1f2329;
+}
+
+/* 顶部标题栏 */
+.qc-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #f7f8fa;
+  border-bottom: 1px solid #e9ebef;
+}
+
+.qc-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.qc-sub {
+  font-size: 12px;
+  color: #8a9099;
+}
+
+/* 消息滚动区 */
+.qc-body {
+  padding: 16px 16px 24px;
+  background: #f2f3f5;
+}
+
+/* 居中的时间分隔 */
+.qc-time {
+  margin: 10px 0 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #9aa0a6;
+  line-height: 1.4;
+}
+
+/* 居中的系统提示（入群、撤回等） */
+.qc-system {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 16px;
+}
+
+.qc-system span {
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: #e6e8eb;
+  color: #8a9099;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 大表情：不套气泡，直接放大 emoji 或 GIF */
+.qc-sticker {
+  padding: 2px 0;
+  font-size: 52px;
+  line-height: 1;
+}
+
+/* 覆盖文章图片组件附加的圆角、阴影与边距 */
+.qc-window .qc-sticker img {
+  width: auto;
+  height: auto;
+  max-width: 140px;
+  max-height: 140px;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: block;
+}
+
+.qc-notice {
+  margin: 14px 0;
+  text-align: center;
+  font-size: 12px;
+  color: #8a9099;
+  line-height: 1.5;
+}
+
+.qc-notice span {
+  color: #0099ff;
+}
+
+/* 一条消息：头像 + 气泡 */
+.qc-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+/* 圆形头像：裁剪成圆形的图片 */
+.qc-avatar {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e6e8eb;
+  user-select: none;
+}
+
+/* 提高优先级，覆盖文章图片组件自动附加的 my-4 / h-auto 等类 */
+.qc-window .qc-avatar img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  display: block;
+  object-fit: cover;
+}
+
+/* 隐藏文章图片组件根据 alt 自动生成的图注 */
+.qc-window .qc-avatar em {
+  display: none;
+}
+
+.qc-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 76%;
+}
+
+/* 气泡本体：QQ 装扮素材九宫格，::before 是底图，::after 是循环装饰帧 */
+.qc-bubble {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 64px;
+  min-height: 56px;
+  padding: 14px 22px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 27px;
+  letter-spacing: 0.3px;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  vertical-align: top;
+}
+
+.qc-bubble::before,
+.qc-bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--qc-border-width);
+  border-image-slice: var(--qc-slice);
+  border-image-width: var(--qc-image-width);
+  border-image-repeat: stretch;
+  pointer-events: none;
+}
+
+.qc-bubble::before {
+  z-index: -2;
+  border-image-source: var(--qc-bg);
+}
+
+.qc-bubble::after {
+  z-index: -1;
+  /* 初始显示第一帧，后续帧由 BlogChatRuntime 预加载完成后逐帧切换 */
+  border-image-source: var(--qc-frame-current, var(--qc-frame));
+}
+
+/* 自己发送的消息靠右 */
+.qc-msg-self {
+  justify-content: flex-end;
+}
+
+.qc-msg-self .qc-main {
+  align-items: flex-end;
+}
+
+/*
+  气泡皮肤：默认按发送方套用，也可以用修饰类给任意一条消息单独指定皮肤。
+  - qc-bubble--tianyi ：洛天依（蓝底金翼/蝴蝶，30 帧）
+  - qc-bubble--qingxin：清新安逸（浅绿底白猫/白花，20 帧）
+
+  镜像只由发送方决定：自己发的用正常素材，对方发的用预先水平翻转好的
+  qingxin-mirror / tianyi-mirror 素材，不再对元素应用 transform: scaleX(-1)，
+  避免分数像素 DPR 下 border-image 拼接处出现透明缝隙。
+*/
+
+/* 洛天依（正常方向）：己方默认，或任意发送方显式指定（对方会由下方镜像规则覆盖素材） */
+.qc-bubble.qc-bubble--tianyi,
+:where(.qc-msg-self) .qc-bubble:not([class*="qc-bubble--"]) {
+  padding: 14px 22px;
+  color: #bddeff;
+  font-weight: 300;
+  text-shadow: 0 0 4px rgba(190, 232, 255, 0.4);
+  --qc-border-width: 25px 30.5px 27.5px 28.5px;
+  --qc-slice: 50 61 55 57 fill;
+  --qc-image-width: 25px 30.5px 27.5px 28.5px;
+  --qc-bg: url("/qq-bubble/tianyi/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/tianyi/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/tianyi/bubbleframe;
+  --qc-frame-count: 30;
+}
+
+/* 清新安逸（正常方向）：己方显式指定时使用正常素材；对方默认由下方镜像规则覆盖 */
+.qc-bubble.qc-bubble--qingxin,
+:where(.qc-msg:not(.qc-msg-self)) .qc-bubble:not([class*="qc-bubble--"]) {
+  padding: 16px 24px;
+  color: #00420d;
+  font-weight: 400;
+  text-shadow: none;
+  --qc-border-width: 25px 28.5px 26px 34px;
+  --qc-slice: 50 57 52 68 fill;
+  --qc-image-width: 25px 28.5px 26px 34px;
+  --qc-bg: url("/qq-bubble/qingxin/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/qingxin/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/qingxin/bubbleframe;
+  --qc-frame-count: 20;
+}
+
+/* 对方消息（镜像方向）：显式选了洛天依皮肤时，使用预翻转的洛天依素材 */
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--tianyi {
+  --qc-border-width: 25px 28.5px 27.5px 30.5px;
+  --qc-slice: 50 57 55 61 fill;
+  --qc-image-width: 25px 28.5px 27.5px 30.5px;
+  --qc-bg: url("/qq-bubble/tianyi-mirror/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/tianyi-mirror/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/tianyi-mirror/bubbleframe;
+  --qc-frame-count: 30;
+}
+
+/* 对方消息（镜像方向）：清新安逸（默认或显式指定）使用预翻转的清新安逸素材 */
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--qingxin,
+.qc-msg:not(.qc-msg-self) .qc-bubble:not([class*="qc-bubble--"]) {
+  --qc-border-width: 25px 34px 26px 28.5px;
+  --qc-slice: 50 68 52 57 fill;
+  --qc-image-width: 25px 34px 26px 28.5px;
+  --qc-bg: url("/qq-bubble/qingxin-mirror/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/qingxin-mirror/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/qingxin-mirror/bubbleframe;
+  --qc-frame-count: 20;
+}
+
+/* 深色主题适配 */
+.dark .qc-window {
+  background: #23272d;
+  border-color: #343941;
+  color: #e6e8eb;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.dark .qc-titlebar {
+  background: #2a2e35;
+  border-bottom-color: #383d45;
+}
+
+.dark .qc-sub,
+.dark .qc-time {
+  color: #9aa0a6;
+}
+
+.dark .qc-body {
+  background: #1c2026;
+}
+
+.dark .qc-system span {
+  background: #2a2e35;
+  color: #9aa0a6;
+}
+
+.dark .qc-notice {
+  color: #9aa0a6;
+}

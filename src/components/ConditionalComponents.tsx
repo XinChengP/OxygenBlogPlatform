@@ -7,6 +7,8 @@ import dynamic from 'next/dynamic';
 // 动态导入浮动控件与灯笼，减少首屏 bundle 体积和 hydration 开销
 const ScrollToTop = dynamic(() => import('./ScrollToTop'), { ssr: false });
 const Lantern = dynamic(() => import('./Lantern'), { ssr: false });
+// 聊天气泡装饰帧预加载：仅在页面存在 .qc-window 时工作，不影响其他页面
+const BlogChatRuntime = dynamic(() => import('./BlogChatRuntime'), { ssr: false });
 
 // 使用 React.memo 减少不必要的渲染
 export default React.memo(function ConditionalComponents() {
@@ -45,6 +47,7 @@ export default React.memo(function ConditionalComponents() {
       )}
       {/* ScrollToTop 组件 - 除首页外所有页面显示 - 后台页面不显示 */}
       {showScrollToTop && !pathname.startsWith('/admin') && <ScrollToTop />}
+      <BlogChatRuntime />
     </>
   );
 });

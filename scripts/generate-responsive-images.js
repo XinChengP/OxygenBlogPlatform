@@ -48,6 +48,15 @@ const FIXED_WIDTH_SOURCES = new Map([
 ]);
 const BACKGROUND_WIDTHS = [640, 1280, 1920, 2560];
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif']);
+/*
+ * 不参与 WebP 响应式转换的路径前缀。
+ * QQ 气泡九宫格素材（底图与装饰帧）依赖原始 PNG 的透明通道与像素尺寸，
+ * 必须保持原格式原样使用，不能生成 WebP 变体。
+ */
+const NO_RESPONSIVE_PREFIXES = ['/qq-bubble/'];
+function isNonResponsivePath(publicPath) {
+  return NO_RESPONSIVE_PREFIXES.some(prefix => publicPath.startsWith(prefix));
+}
 // 小图不生成变体，但仍记录尺寸供 <img width/height> 使用
 const MIN_VARIANT_WIDTH = 641;
 // 78 在动漫插画的大面积渐变上会出现可见的糊边；82 的体积增幅很小，
@@ -115,9 +124,13 @@ function collectFromMarkdown(raw, sources) {
     if (normalized) sources.add(normalized);
   }
 
-  // 正文里的原生 <img src="...">
-  for (const match of content.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
-    const normalized = normalizePublicPath(match[1]);
+  // 正文里的原生 <img src="...">（标了 data-no-webp 的装饰图跳过，保留原图）
+  for (const match of content.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = match[0];
+    if (/\bdata-no-webp\b/i.test(tag)) continue;
+    const srcMatch = tag.match(/\bsrc=["']([^"']+)["']/i);
+    if (!srcMatch) continue;
+    const normalized = normalizePublicPath(srcMatch[1]);
     if (normalized) sources.add(normalized);
   }
 
@@ -240,7 +253,8 @@ function formatBytes(bytes) {
 
 async function generate() {
   const imageSources = collectSources().filter(publicPath =>
-    IMAGE_EXTENSIONS.has(path.extname(publicPath).toLowerCase())
+    IMAGE_EXTENSIONS.has(path.extname(publicPath).toLowerCase()) &&
+    !isNonResponsivePath(publicPath)
   );
   const missingSources = imageSources.filter(
     publicPath => !fs.existsSync(sourceFileOf(publicPath))

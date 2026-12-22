@@ -2,6 +2,7 @@
 @plugin "@tailwindcss/typography";
 @import "./live2d.css";
 @import "./image-grid.css";
+@import "./blog-chat.css";
 
 @custom-variant dark (&:is(.dark *));
 

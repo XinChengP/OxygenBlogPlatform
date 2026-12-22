@@ -1,5 +1,5 @@
 ---
-title: "To be continue..."
+title: "To be continued..."
 date: "2026-12-10"
 category: "随笔"
 tags: ["随笔"]

@@ -9,93 +9,8 @@ excerpt: "U盘抢（划去）救援记录"
 coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
 ---
 
-<!-- ========================= 聊天记录样式（写文章时无需改动） ========================= -->
+<!-- 聊天记录版式已提升为全站共享样式（src/app/blog-chat.css），这里只保留本篇文章的表格排版 -->
 <style>
-  /* 聊天窗口外框 */
-  .qc-window {
-    max-width: 720px;
-    margin: 24px auto;
-    background: #ffffff;
-    border: 1px solid #e3e6ea;
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    color: #1f2329;
-  }
-
-  /* 顶部标题栏 */
-  .qc-titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 16px;
-    background: #f7f8fa;
-    border-bottom: 1px solid #e9ebef;
-  }
-
-  .qc-title {
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .qc-sub {
-    font-size: 12px;
-    color: #8a9099;
-  }
-
-  /* 消息滚动区 */
-  .qc-body {
-    padding: 16px 16px 24px;
-    background: #f2f3f5;
-  }
-
-  /* 居中的时间分隔 */
-  .qc-time {
-    margin: 10px 0 14px;
-    text-align: center;
-    font-size: 12px;
-    color: #9aa0a6;
-    line-height: 1.4;
-  }
-
-  /* 居中的系统提示（入群、撤回等） */
-  .qc-system {
-    display: flex;
-    justify-content: center;
-    margin: 8px 0 16px;
-  }
-
-  .qc-system span {
-    padding: 3px 9px;
-    border-radius: 4px;
-    background: #e6e8eb;
-    color: #8a9099;
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  /* 大表情：不套气泡，直接放大 emoji 或 GIF */
-  .qc-sticker {
-    padding: 2px 0;
-    font-size: 52px;
-    line-height: 1;
-  }
-
-  /* 覆盖文章图片组件附加的圆角、阴影与边距 */
-  .qc-window .qc-sticker img {
-    width: auto;
-    height: auto;
-    max-width: 140px;
-    max-height: 140px;
-    margin: 0;
-    border-radius: 0;
-    box-shadow: none;
-    display: block;
-  }
-
   /*
     软件对比表格：内容居中、按列竖排。
     选择器限定在 .min-w-full 上，只作用于 Markdown 渲染出的表格
@@ -121,157 +36,6 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
     border-radius: 8px !important;
     box-shadow: none !important;
   }
-
-  /* QQ 功能提示条（宠物能量值等） */
-  .qc-notice {
-    margin: 14px 0;
-    text-align: center;
-    font-size: 12px;
-    color: #8a9099;
-    line-height: 1.5;
-  }
-
-  .qc-notice span {
-    color: #0099ff;
-  }
-
-  /* 一条消息：头像 + 气泡 */
-  .qc-msg {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    margin: 16px 0;
-  }
-
-  /* 圆形头像：裁剪成圆形的图片 */
-  .qc-avatar {
-    flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: #e6e8eb;
-    user-select: none;
-  }
-
-  /* 提高优先级，覆盖文章图片组件自动附加的 my-4 / h-auto 等类 */
-  .qc-window .qc-avatar img {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    border-radius: 50%;
-    box-shadow: none;
-    display: block;
-    object-fit: cover;
-  }
-
-  /* 隐藏文章图片组件根据 alt 自动生成的图注 */
-  .qc-window .qc-avatar em {
-    display: none;
-  }
-
-  .qc-main {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    max-width: 76%;
-  }
-
-  /* 气泡本体，::before 画出小三角 */
-  .qc-bubble {
-    position: relative;
-    max-width: 100%;
-    padding: 9px 12px;
-    background: #ffffff;
-    border: 1px solid #e6e8eb;
-    border-radius: 10px;
-    font-size: 14px;
-    line-height: 1.65;
-    word-break: break-word;
-  }
-
-  .qc-bubble::before {
-    content: "";
-    position: absolute;
-    top: 14px;
-    left: -6px;
-    width: 0;
-    height: 0;
-    border-top: 5px solid transparent;
-    border-bottom: 5px solid transparent;
-    border-right: 6px solid #ffffff;
-  }
-
-  /* 自己发送的消息靠右，气泡为蓝色 */
-  .qc-msg-self {
-    justify-content: flex-end;
-  }
-
-  .qc-msg-self .qc-main {
-    align-items: flex-end;
-  }
-
-  .qc-msg-self .qc-bubble {
-    background: #cfe8ff;
-    border-color: #b9dcff;
-  }
-
-  .qc-msg-self .qc-bubble::before {
-    left: auto;
-    right: -6px;
-    border-right: 0;
-    border-left: 6px solid #cfe8ff;
-  }
-
-  /* 深色主题适配 */
-  .dark .qc-window {
-    background: #23272d;
-    border-color: #343941;
-    color: #e6e8eb;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  }
-
-  .dark .qc-titlebar {
-    background: #2a2e35;
-    border-bottom-color: #383d45;
-  }
-
-  .dark .qc-sub,
-  .dark .qc-time {
-    color: #9aa0a6;
-  }
-
-  .dark .qc-body {
-    background: #1c2026;
-  }
-
-  .dark .qc-system span {
-    background: #2a2e35;
-    color: #9aa0a6;
-  }
-
-  .dark .qc-notice {
-    color: #9aa0a6;
-  }
-
-  .dark .qc-bubble {
-    background: #2a2e35;
-    border-color: #3a3f47;
-  }
-
-  .dark .qc-bubble::before {
-    border-right-color: #2a2e35;
-  }
-
-  .dark .qc-msg-self .qc-bubble {
-    background: #1e4d78;
-    border-color: #2a5f92;
-    color: #ffffff;
-  }
-
-  .dark .qc-msg-self .qc-bubble::before {
-    border-left-color: #1e4d78;
-  }
 </style>
 
 ## 萨 拉 热 窝 事 件
@@ -286,8 +50,12 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
      自己发的加 qc-msg-self（头像放在文字后面），对方发的头像放在文字前面。
   3. 改昵称/状态：改 qc-title 与 qc-sub。
   4. 加时间线：复制一行 <div class="qc-time">...</div>。
-  5. 头像与表情：img 必须带 data-no-lightbox，否则会被正文灯箱收集，
-     点开聊天头像会弹出大图预览，键盘 Tab 也会停在装饰图上。
+  5. 换气泡：对方气泡默认清新安逸；想换成别的样式，给 qc-bubble 加
+     qc-bubble--tianyi 或 qc-bubble--qingxin（也可以给己方消息加）。
+     镜像只跟发送方走：己方永不镜像，对方始终镜像。
+  6. 头像与表情：img 必须带 data-no-lightbox 与 data-no-webp；
+     前者避免被正文灯箱收集（否则点开聊天头像会弹出大图预览，键盘 Tab 也会停在装饰图上），
+     后者保证直接使用原图、不转 WebP。
   注意：这段 HTML 中间不要留空行，否则会被 Markdown 当成代码块。
 -->
 <div class="qc-window">
@@ -302,7 +70,7 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
         <div class="qc-bubble">有种不好的预感</div>
       </div>
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
     </div>
     <div class="qc-time">2026/10/23 18:16</div>
@@ -311,15 +79,15 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
         <div class="qc-bubble">丸辣</div>
       </div>
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
     </div>
     <div class="qc-msg qc-msg-self">
       <div class="qc-main">
-        <div class="qc-sticker"><img src="/Blogabout/usb-rescue-record/1.gif" alt="" data-no-lightbox loading="lazy" decoding="async"></div>
+        <div class="qc-sticker"><img src="/Blogabout/usb-rescue-record/1.gif" alt="" data-no-lightbox data-no-webp loading="lazy" decoding="async"></div>
       </div>
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
     </div>
     <div class="qc-msg qc-msg-self">
@@ -327,7 +95,7 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
         <div class="qc-bubble">忘带电脑充电线了</div>
       </div>
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
     </div>
     <div class="qc-msg qc-msg-self">
@@ -335,16 +103,64 @@ coverImage: "/Blogabout/usb-rescue-record/cover1.jpg"
         <div class="qc-bubble">带了块大地板砖回家</div>
       </div>
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
     </div>
     <div class="qc-notice">今天聊天超过 10 条，可获得新宠物能量值 <span>立即领取</span></div>
     <div class="qc-msg">
       <div class="qc-avatar">
-        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox loading="lazy" decoding="async">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
       </div>
       <div class="qc-main">
-        <div class="qc-sticker"><img src="/Blogabout/usb-rescue-record/2.gif" alt="" data-no-lightbox loading="lazy" decoding="async"></div>
+        <div class="qc-sticker"><img src="/Blogabout/usb-rescue-record/2.gif" alt="" data-no-lightbox data-no-webp loading="lazy" decoding="async"></div>
+      </div>
+    </div>
+    <div class="qc-msg">
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+      <div class="qc-main">
+        <div class="qc-bubble">我刚从学校出来</div>
+      </div>
+    </div>
+    <div class="qc-msg">
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+      <div class="qc-main">
+        <div class="qc-bubble">你到哪了</div>
+      </div>
+    </div>
+    <div class="qc-msg qc-msg-self">
+      <div class="qc-main">
+        <div class="qc-bubble">胡家园~</div>
+      </div>
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/touxiang1.jpg" alt="我" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+    </div>
+    <div class="qc-msg">
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+      <div class="qc-main">
+        <div class="qc-sticker"><img src="/Blogabout/usb-rescue-record/2.gif" alt="" data-no-lightbox data-no-webp loading="lazy" decoding="async"></div>
+      </div>
+    </div>
+    <div class="qc-msg">
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+      <div class="qc-main">
+        <div class="qc-bubble">悲</div>
+      </div>
+    </div>
+    <div class="qc-msg">
+      <div class="qc-avatar">
+        <img src="/Blogabout/blogs-crash-diary/gezianhao.jpg" alt="鸽子" data-no-lightbox data-no-webp loading="lazy" decoding="async">
+      </div>
+      <div class="qc-main">
+        <div class="qc-bubble">我要饿死了</div>
       </div>
     </div>
   </div>

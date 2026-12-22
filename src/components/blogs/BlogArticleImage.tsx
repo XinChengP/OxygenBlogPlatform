@@ -38,8 +38,13 @@ export default function BlogArticleImage({ src, alt, node, className, ...props }
   /*
     清单键使用未加 basePath 的原始路径；getAssetPath 只负责部署前缀，
     若用它查清单，在非根路径部署时会查不到。
+    data-no-webp 的资源图（聊天气泡、头像、表情包等）跳过响应式清单，
+    始终直接加载原始文件，不生成也不引用 WebP 变体。
   */
-  const responsiveEntry = getResponsiveImageEntry(typeof src === 'string' ? src : null);
+  const noWebp = 'data-no-webp' in props;
+  const responsiveEntry = noWebp
+    ? null
+    : getResponsiveImageEntry(typeof src === 'string' ? src : null);
 
   /*
     有清单尺寸时首帧就能确定横竖图，SSR HTML 与首屏布局直接正确；
