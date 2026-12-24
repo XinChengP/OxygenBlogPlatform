@@ -267,7 +267,13 @@ const RIVER_INSCRIPTION = ['悟已往之不谏', '知来者之可追'] as const;
 const LAYOUT = {
   desktop: {
     cardWidth: 240,
-    cardHeight: 230,
+    /**
+     * 卡片槽位高度（上限），不决定卡片实际高度：卡片高度由内容自撑，
+     * 靠河流一侧的边缘固定对齐，另一侧随内容伸缩，避免内容少时留下大片空白。
+     * 该上限仅用于 foreignObject 尺寸与画布上下留白的最坏情况估算：
+     * 封面 100 + 内边距 24 + 标题 2 行 39 + 摘要 2 行 41 + 标签 2 行 48 + 底部行 18 ≈ 270。
+     */
+    cardMaxHeight: 270,
     cardGap: 60,
     riverY: 240,
     amplitude: 80,
@@ -306,7 +312,8 @@ const LAYOUT = {
   },
   mobile: {
     cardWidth: 170,
-    cardHeight: 180,
+    /** 同桌面端：槽位上限 ≈ 封面 70 + 内边距 16 + 标题 32 + 摘要 32 + 标签 40 + 底部行 15 */
+    cardMaxHeight: 205,
     cardGap: 40,
     riverY: 180,
     amplitude: 50,
@@ -338,12 +345,12 @@ const LAYOUT = {
  * 画布顶部留白
  * 取负值是为了给「位于河流上方」的内容预留负坐标空间，否则上半部分会被 SVG 视口裁剪。
  *
- * 取 -170 的依据（桌面端最不利情况，即波浪处于波谷 waveY = riverY - amplitude = 160 时）：
+ * 取 -220 的依据（桌面端最不利情况，即波浪处于波谷 waveY = riverY - amplitude = 160 时）：
  * - 朝上的年份水印：虚线 70 + 间距 18 + 半字高 48 → 顶端约 -24
- * - 朝上的文章卡片：间距 50 + 卡高 230 → 顶端约 -120
- * 两者取更高者 -120，再留 50px 余量即为 -170。移动端数值更小，天然被覆盖。
+ * - 朝上的文章卡片：间距 50 + 卡高 270 → 顶端约 -160
+ * 两者取更高者 -160，再留 60px 余量即为 -220。移动端数值更小，天然被覆盖。
  */
-const SVG_TOP = -170;
+const SVG_TOP = -220;
 
 /**
  * 客户端归档页面组件（时光河流视图）
@@ -462,7 +469,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
   const layout = isMobile ? LAYOUT.mobile : LAYOUT.desktop;
   const {
     cardWidth,
-    cardHeight,
+    cardMaxHeight,
     cardGap,
     riverY,
     amplitude,
@@ -580,7 +587,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
    * 画布总高度
    * 需要容纳「河流最低点 + 下方卡片 + 底部留白」，并减去顶部负留白。
    */
-  const svgHeight = riverY + amplitude + cardHeight + 120 - SVG_TOP;
+  const svgHeight = riverY + amplitude + cardMaxHeight + 120 - SVG_TOP;
 
   // 主河道路径：仅在布局参数或文章数变化时重算
   const riverPath = useMemo(
@@ -1068,18 +1075,22 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                   // 奇偶决定卡片在河流上方还是下方，形成上下交错
                   const isAbove = index % 2 === 0;
                   const verticalGap = isMobile ? 30 : 50;
-                  const cardY = isAbove
-                    ? waveY - verticalGap - cardHeight
-                    : waveY + verticalGap;
+                  /*
+                    卡片高度由内容自撑，以「靠河流一侧的边缘」为锚点：
+                    上方卡片底边贴在 waveY - verticalGap，下方卡片顶边贴在 waveY + verticalGap。
+                    因此这里的 cardY 是锚点纵坐标（对上方卡片而言是底边），
+                    foreignObject 占据 cardMaxHeight 高的槽位，内部用 flex 对齐锚点一侧。
+                  */
+                  const anchorY = isAbove ? waveY - verticalGap : waveY + verticalGap;
+                  const cardY = isAbove ? anchorY - cardMaxHeight : anchorY;
 
-                  // 连接线从卡片靠近河流的一侧边缘起，接到河流节点
-                  const lineStartY = isAbove ? cardY + cardHeight : cardY;
+                  // 连接线从卡片靠近河流的一侧边缘（即锚点）起，接到河流节点
+                  const lineStartY = anchorY;
                   const dateText = formatTimelineDate(post.date);
 
                   /*
-                    卡片高度是固定的，标签换行不能无限撑高（否则会挤压摘要和底部信息栏，
-                    甚至被卡片外层的 overflow-hidden 裁掉）。
-                    因此标签区最多铺两行，放不下的收进 +N，点击后弹层查看全部。
+                    卡片高度可随内容伸缩，但标签数量仍按屏宽限制，
+                    避免个别文章标签堆满整张卡片；放不下的收进 +N，点击后弹层查看全部。
                   */
                   const maxVisibleTags = isMobile ? 3 : 4;
                   const visibleTags = post.tags.slice(0, maxVisibleTags);
@@ -1144,38 +1155,54 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                         x={x}
                         y={cardY}
                         width={cardWidth}
-                        height={cardHeight}
+                        height={cardMaxHeight}
                         style={{ overflow: 'visible' }}
                       >
-                        <Link
-                          href={`/blogs/${encodeURIComponent(post.slug)}`}
-                          /*
-                            禁止 <a> 的原生 HTML5 拖拽（浏览器默认可拖拽链接）。
-                            卡片位于「时光河流」这块可拖拽画布内，若不禁用：
-                            1. 按住卡片拖动时浏览器会启动原生链接拖拽，拖出半透明的链接虚影；
-                            2. 原生拖拽期间指针事件被浏览器接管，Framer Motion 的拖拽会中断；
-                            3. 在地址栏、标签栏或窗口外松手时，浏览器会按链接拖放处理，
-                               直接在新标签页打开文章，看起来就像「拖一下就莫名跳转」。
-                            封面 <img> 已经单独设了 draggable={false}，这里补上链接本身。
-                          */
-                          draggable={false}
-                          onClick={(e) => {
-                            // 拖拽结束瞬间的点击视为误触，拦截跳转
-                            if (didDrag.current) {
-                              e.preventDefault();
-                              e.stopPropagation();
-                            }
+                        {/*
+                          槽位内用 flex 把卡片推到靠河流一侧：
+                          foreignObject 声明的是 cardMaxHeight 高的槽位，卡片本身高度为 auto，
+                          于是空出的空间只会落在远离河流的一侧，卡片始终贴住连接线起点。
+                          槽位容器 pointer-events: none，避免悬停/点击落在卡片之外的空白处；
+                          卡片（Link）自身恢复可交互。
+                        */}
+                        <div
+                          style={{
+                            height: cardMaxHeight,
+                            display: 'flex',
+                            alignItems: isAbove ? 'flex-end' : 'flex-start',
+                            pointerEvents: 'none',
                           }}
-                          className="block w-full h-full group"
                         >
-                          {/* 正文卡片近实色背景 + 统一阴影令牌：
-                              原来的 bg-card/70 + backdrop-blur-xl 是全站毛玻璃浓度最高的位置，
-                              时光河流页一屏渲染十几张卡片，模糊合成开销大；
-                              悬停阴影保持中性（不染色），大屏圆角 2xl 属大卡片的合理变体 */}
-                          <div className="w-full h-full rounded-xl md:rounded-2xl overflow-hidden border border-border shadow-card transition-[box-shadow,border-color] duration-300 group-hover:shadow-card-hover group-hover:border-primary/30 bg-card/95">
+                          <Link
+                            href={`/blogs/${encodeURIComponent(post.slug)}`}
+                            /*
+                              禁止 <a> 的原生 HTML5 拖拽（浏览器默认可拖拽链接）。
+                              卡片位于「时光河流」这块可拖拽画布内，若不禁用：
+                              1. 按住卡片拖动时浏览器会启动原生链接拖拽，拖出半透明的链接虚影；
+                              2. 原生拖拽期间指针事件被浏览器接管，Framer Motion 的拖拽会中断；
+                              3. 在地址栏、标签栏或窗口外松手时，浏览器会按链接拖放处理，
+                                 直接在新标签页打开文章，看起来就像「拖一下就莫名跳转」。
+                              封面 <img> 已经单独设了 draggable={false}，这里补上链接本身。
+                            */
+                            draggable={false}
+                            onClick={(e) => {
+                              // 拖拽结束瞬间的点击视为误触，拦截跳转
+                              if (didDrag.current) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }
+                            }}
+                            style={{ pointerEvents: 'auto' }}
+                            className="block w-full h-fit group"
+                          >
+                            {/* 正文卡片近实色背景 + 统一阴影令牌：
+                                原来的 bg-card/70 + backdrop-blur-xl 是全站毛玻璃浓度最高的位置，
+                                时光河流页一屏渲染十几张卡片，模糊合成开销大；
+                                悬停阴影保持中性（不染色），大屏圆角 2xl 属大卡片的合理变体 */}
+                            <div className="w-full rounded-xl md:rounded-2xl overflow-hidden border border-border shadow-card transition-[box-shadow,border-color] duration-300 group-hover:shadow-card-hover group-hover:border-primary/30 bg-card/95">
                             {/* 封面区：无封面时降级为渐变底 + 书本图标 */}
                             {post.coverImage ? (
-                              <div className="relative overflow-hidden" style={{ height: coverHeight }}>
+                              <div className="relative shrink-0 overflow-hidden" style={{ height: coverHeight }}>
                                 {/* 封面使用构建期响应式变体（WebP）：
                                     归档卡片桌面端约 240px、移动端约 170px，
                                     原图往往是 4000px 级别的照片，直接引用会让
@@ -1198,7 +1225,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                               </div>
                             ) : (
                               <div
-                                className="relative overflow-hidden bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center"
+                                className="relative shrink-0 overflow-hidden bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center"
                                 style={{ height: coverHeight }}
                               >
                                 {/* 底层兜底：渐变 + 书本图标，随机封面加载失败时露出 */}
@@ -1222,10 +1249,10 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                               </div>
                             )}
 
-                            {/* 内容区 */}
+                            {/* 内容区：卡片高度由内容自撑，无需固定高度分配 */}
                             <div className="p-2 md:p-3">
                               {/* 标题行：置顶文章额外展示置顶标记 */}
-                              <div className="flex items-start gap-1 mb-1 md:mb-1.5">
+                              <div className="flex items-start gap-1 mb-1 md:mb-1.5 shrink-0">
                                 {post.pinned && (
                                   <span className="shrink-0 mt-0.5 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full text-[7px] md:text-[9px] font-medium bg-primary text-primary-foreground">
                                     <Pin className="w-2 h-2 md:w-2.5 md:h-2.5" />
@@ -1239,17 +1266,20 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
 
                               {/* 摘要 */}
                               {post.excerpt && (
-                                <p className="text-[8px] md:text-[10px] text-muted-foreground line-clamp-2 mb-1.5 md:mb-2 leading-relaxed">
+                                <p className="text-[8px] md:text-[10px] text-muted-foreground line-clamp-2 mb-1.5 md:mb-2 leading-relaxed shrink-0">
                                   {post.excerpt}
                                 </p>
                               )}
 
-                              {/* 标签入口：最多铺两行，超出部分收进 +N，点击弹层查看全部 */}
+                              {/* 标签入口：数量受限（3/4 枚）且超出部分收进 +N，
+                                  卡片高度既然随内容伸缩，就不再限制标签区高度，
+                                  避免把某一行标签裁成半截。点击弹层查看全部 */}
                               {post.tags.length > 0 && (
-                                <div className="flex flex-wrap gap-1 mb-1.5 md:mb-2 max-h-[34px] md:max-h-[40px] overflow-hidden">
+                                <div className="flex flex-wrap gap-1 mb-1.5 md:mb-2">
                                   {visibleTags.map((tag) => (
                                     <span
                                       key={tag}
+                                      data-skip-view-transition=""
                                       onClick={(e) => handleTagClick(tag, e)}
                                       className="h-fit px-1 py-0.5 rounded-full text-[7px] md:text-[9px] bg-muted/60 text-muted-foreground hover:bg-primary/20 hover:text-primary cursor-pointer transition-colors"
                                     >
@@ -1258,6 +1288,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                                   ))}
                                   {hiddenTagCount > 0 && (
                                     <span
+                                      data-skip-view-transition=""
                                       onClick={(e) => {
                                         // 与标签点击一样，拦截冒泡以免触发卡片跳转
                                         e.preventDefault();
@@ -1285,6 +1316,7 @@ export default function ClientArchivePage({ archivedPosts }: ClientArchivePagePr
                             </div>
                           </div>
                         </Link>
+                        </div>
                       </foreignObject>
                     </g>
                   );

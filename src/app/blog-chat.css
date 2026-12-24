@@ -7,9 +7,13 @@
  * - 对方消息不加（头像在文字前，会自动套用清新安逸气泡）
  * - 镜像只看发送方：自己的气泡不镜像，对方的气泡始终水平镜像（换皮肤也一样）
  * - 对方气泡可能多样：给 .qc-bubble 加修饰类即可单独换皮，不依赖发送方，
- *   例如 qc-bubble--tianyi（洛天依）、qc-bubble--qingxin（清新安逸镜像）；
- *   新增皮肤时按下方「气泡皮肤」的规则追加修饰类与关键帧
+ *   例如 qc-bubble--tianyi（洛天依）、qc-bubble--qingxin（清新安逸），以及
+ *   qc-bubble--luotianyi-2117762 / 2124719 / 2136099 / 2162785 四套洛天依皮肤
  * - 时间分隔用 .qc-time，系统提示用 .qc-system，表情图用 .qc-sticker
+ * - 语音消息用 .qc-voice：data-source="file" 配 data-src（mp3/mp4/flac/wav 等），
+ *   或 data-source="netease" 配 data-id（可选 data-api、data-href），也可用
+ *   data-source="external" 配外部音频直链 data-src；可选 data-duration 秒数。
+ *   播放时显示当前秒数，超过 60 秒显示“分′秒″”，长语音自动加密波形柱
  * - 聊天区图片务必带 data-no-lightbox 与 data-no-webp：前者退出正文灯箱，
  *   后者让头像、表情包等装饰图保持原图，不参与 WebP 响应式转换
  *
@@ -155,7 +159,7 @@
   max-width: 76%;
 }
 
-/* 气泡本体：QQ 装扮素材九宫格，::before 是底图，::after 是循环装饰帧 */
+/* 气泡本体：QQ 装扮素材九宫格，::before 是底图层，::after 是装饰动画层 */
 .qc-bubble {
   position: relative;
   isolation: isolate;
@@ -169,7 +173,7 @@
   border-radius: 0;
   background: none;
   font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 300;
   line-height: 27px;
   letter-spacing: 0.3px;
@@ -177,6 +181,14 @@
   white-space: normal;
   word-break: break-word;
   vertical-align: top;
+  --qc-border-width: 0;
+  --qc-slice: 0 fill;
+  --qc-image-width: 0;
+}
+
+.qc-bubble a {
+  color: var(--qc-link-color, currentColor);
+  text-decoration: none;
 }
 
 .qc-bubble::before,
@@ -187,22 +199,40 @@
   box-sizing: border-box;
   border-style: solid;
   border-color: transparent;
-  border-width: var(--qc-border-width);
-  border-image-slice: var(--qc-slice);
-  border-image-width: var(--qc-image-width);
   border-image-repeat: stretch;
   pointer-events: none;
 }
 
+/*
+ * 背景层与装饰层可以各自使用不同的九宫格参数：
+ * - 普通皮肤：--qc-border-width / --qc-slice / --qc-image-width
+ * - 横向拉伸背景或独立角饰：用 --qc-bg-* / --qc-frame-* 单独覆盖
+ * - 2117762：--qc-bg 设为 none，改用 --qc-bg-paint / inset / radius / shadow 画渐变
+ * - 2124719：--qc-frame-source: none，装饰层改用 --qc-frame-bg-layers 的多角块背景
+ */
 .qc-bubble::before {
   z-index: -2;
-  border-image-source: var(--qc-bg);
+  border-width: var(--qc-bg-border-width, var(--qc-border-width));
+  border-image-slice: var(--qc-bg-slice, var(--qc-slice));
+  border-image-width: var(--qc-bg-image-width, var(--qc-image-width));
+  border-image-source: var(--qc-bg, none);
+  inset: var(--qc-bg-inset, 0);
+  border-radius: var(--qc-bg-radius, 0);
+  background: var(--qc-bg-paint, none);
+  box-shadow: var(--qc-bg-shadow, none);
 }
 
 .qc-bubble::after {
   z-index: -1;
+  border-width: var(--qc-frame-border-width, var(--qc-border-width));
+  border-image-slice: var(--qc-frame-slice, var(--qc-slice));
+  border-image-width: var(--qc-frame-image-width, var(--qc-image-width));
   /* 初始显示第一帧，后续帧由 BlogChatRuntime 预加载完成后逐帧切换 */
-  border-image-source: var(--qc-frame-current, var(--qc-frame));
+  border-image-source: var(--qc-frame-source, var(--qc-frame-current, var(--qc-frame)));
+  background-image: var(--qc-frame-bg-layers, none);
+  background-repeat: no-repeat;
+  background-position: var(--qc-frame-bg-position, 0 0);
+  background-size: var(--qc-frame-bg-size, auto);
 }
 
 /* 自己发送的消息靠右 */
@@ -212,6 +242,137 @@
 
 .qc-msg-self .qc-main {
   align-items: flex-end;
+}
+
+/* QQ 风格语音消息：播放键、声波、时长；对方与己方方向镜像 */
+.qc-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: var(--qc-voice-width, 144px);
+  max-width: 100%;
+  height: 27px;
+  color: inherit;
+  font-size: inherit;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.qc-msg-self .qc-voice {
+  flex-direction: row-reverse;
+}
+
+.qc-voice:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.qc-voice__icon {
+  position: relative;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+.qc-voice__icon::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor;
+}
+
+.qc-voice--playing .qc-voice__icon::before,
+.qc-voice--playing .qc-voice__icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 8px;
+  border: 0;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.qc-voice--playing .qc-voice__icon::before {
+  left: calc(50% - 3.5px);
+}
+
+.qc-voice--playing .qc-voice__icon::after {
+  left: calc(50% + 1.5px);
+}
+
+.qc-voice--loading .qc-voice__icon {
+  opacity: 0.4;
+}
+
+.qc-voice__wave {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+  height: 20px;
+}
+
+.qc-voice__wave i {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.55;
+  transform-origin: center;
+}
+
+/* 波形柱高度与错峰延迟由运行时按语音时长写入行内样式，短语音少柱、长语音密柱 */
+.qc-voice--playing .qc-voice__wave i,
+.qc-voice--loading .qc-voice__wave i {
+  animation: qc-voice-wave 0.72s ease-in-out infinite alternate;
+}
+
+@keyframes qc-voice-wave {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.35);
+  }
+  to {
+    opacity: 0.9;
+    transform: scaleY(1);
+  }
+}
+
+.qc-voice__time {
+  flex: 0 0 auto;
+  min-width: 2.2em;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.88;
+}
+
+.qc-voice--error {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-voice--playing .qc-voice__wave i,
+  .qc-voice--loading .qc-voice__wave i {
+    animation: none;
+  }
 }
 
 /*
@@ -227,7 +388,6 @@
 /* 洛天依（正常方向）：己方默认，或任意发送方显式指定（对方会由下方镜像规则覆盖素材） */
 .qc-bubble.qc-bubble--tianyi,
 :where(.qc-msg-self) .qc-bubble:not([class*="qc-bubble--"]) {
-  padding: 14px 22px;
   color: #bddeff;
   font-weight: 300;
   text-shadow: 0 0 4px rgba(190, 232, 255, 0.4);
@@ -243,7 +403,6 @@
 /* 清新安逸（正常方向）：己方显式指定时使用正常素材；对方默认由下方镜像规则覆盖 */
 .qc-bubble.qc-bubble--qingxin,
 :where(.qc-msg:not(.qc-msg-self)) .qc-bubble:not([class*="qc-bubble--"]) {
-  padding: 16px 24px;
   color: #00420d;
   font-weight: 400;
   text-shadow: none;
@@ -276,6 +435,121 @@
   --qc-bg: url("/qq-bubble/qingxin-mirror/static/aio_user_bg_nor@2x.png");
   --qc-frame: url("/qq-bubble/qingxin-mirror/bubbleframe/0001@2x.png");
   --qc-frames-base: /qq-bubble/qingxin-mirror/bubbleframe;
+  --qc-frame-count: 20;
+}
+
+/* 洛天依 2117762：紫色云朵 + 人物 + 绣球花，12 帧。
+   整只气泡画在 bubbleframe 里，底色层用渐变按气泡本体范围内缩绘制。 */
+.qc-bubble.qc-bubble--luotianyi-2117762 {
+  color: #565a7c;
+  font-weight: 400;
+  text-shadow: none;
+  --qc-link-color: #f52929;
+  --qc-bg: none;
+  --qc-bg-inset: 15px 5px 13.5px 6px;
+  --qc-bg-radius: 8px;
+  --qc-bg-paint: linear-gradient(180deg, #babfe4 0%, #babfe4 13%, #bcc0e4 36%, #c1c5e6 47%, #cbceea 60%, #dbdcef 82%, #dddef0 100%);
+  --qc-bg-shadow: 0 0 5px 1px rgba(186, 191, 228, 0.55);
+  --qc-frame-border-width: 25.5px 34px 30.5px 30px;
+  --qc-frame-slice: 51 68 61 60 fill;
+  --qc-frame-image-width: 25.5px 34px 30.5px 30px;
+  --qc-frame: url("/qq-bubble/luotianyi-2117762/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2117762/bubbleframe;
+  --qc-frame-count: 12;
+}
+
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--luotianyi-2117762 {
+  --qc-bg-inset: 15px 6px 13.5px 5px;
+  --qc-frame-border-width: 25.5px 30px 30.5px 34px;
+  --qc-frame-slice: 51 60 61 68 fill;
+  --qc-frame-image-width: 25.5px 30px 30.5px 34px;
+  --qc-frame: url("/qq-bubble/luotianyi-2117762-mirror/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2117762-mirror/bubbleframe;
+  --qc-frame-count: 12;
+}
+
+/* 洛天依 2124719：金色星月边饰 + 人物 + 罗盘，20 帧。
+   背景横向九宫格拉伸；装饰拆成四角独立角块，固定在四角保持原始大小。 */
+.qc-bubble.qc-bubble--luotianyi-2124719 {
+  color: #ad733f;
+  font-weight: 400;
+  text-shadow: none;
+  --qc-link-color: #f55656;
+  --qc-bg-border-width: 0 30px 0 31.5px;
+  --qc-bg-slice: 0 60 0 63 fill;
+  --qc-bg-image-width: 0 30px 0 31.5px;
+  --qc-bg: url("/qq-bubble/luotianyi-2124719/static/aio_user_bg_nor@2x.png");
+  --qc-frame-source: none;
+  --qc-frame-bg-layers: var(--qc-frame-current, var(--qc-frame));
+  --qc-frame-bg-position: left top, right top, left bottom, right bottom;
+  --qc-frame-bg-size: 32px 22px, 32px 34.5px, 32px 34px, 32px 24.5px;
+  --qc-frame: url("/qq-bubble/luotianyi-2124719/corners/tl/0001@2x.png"), url("/qq-bubble/luotianyi-2124719/corners/tr/0001@2x.png"), url("/qq-bubble/luotianyi-2124719/corners/bl/0001@2x.png"), url("/qq-bubble/luotianyi-2124719/corners/br/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2124719/corners;
+  --qc-frames-mode: corners;
+  --qc-frame-count: 20;
+}
+
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--luotianyi-2124719 {
+  --qc-bg-border-width: 0 31.5px 0 30px;
+  --qc-bg-slice: 0 63 0 60 fill;
+  --qc-bg-image-width: 0 31.5px 0 30px;
+  --qc-bg: url("/qq-bubble/luotianyi-2124719-mirror/static/aio_user_bg_nor@2x.png");
+  --qc-frame-bg-size: 32px 34.5px, 32px 22px, 32px 24.5px, 32px 34px;
+  --qc-frame: url("/qq-bubble/luotianyi-2124719-mirror/corners/tl/0001@2x.png"), url("/qq-bubble/luotianyi-2124719-mirror/corners/tr/0001@2x.png"), url("/qq-bubble/luotianyi-2124719-mirror/corners/bl/0001@2x.png"), url("/qq-bubble/luotianyi-2124719-mirror/corners/br/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2124719-mirror/corners;
+  --qc-frame-count: 20;
+}
+
+/* 洛天依 2136099：米色卷轴 + 沙漏 + 玫瑰 + 彩窗，24 帧 */
+.qc-bubble.qc-bubble--luotianyi-2136099 {
+  color: #000000;
+  font-weight: 400;
+  text-shadow: none;
+  --qc-link-color: #000000;
+  --qc-bg-border-width: 0 23.5px 0 27.5px;
+  --qc-bg-slice: 0 47 0 55 fill;
+  --qc-bg-image-width: 0 23.5px 0 27.5px;
+  --qc-bg: url("/qq-bubble/luotianyi-2136099/static/aio_user_bg_nor@2x.png");
+  --qc-frame-border-width: 29.5px 32px 26.5px 32px;
+  --qc-frame-slice: 59 64 53 64 fill;
+  --qc-frame-image-width: 29.5px 32px 26.5px 32px;
+  --qc-frame: url("/qq-bubble/luotianyi-2136099/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2136099/bubbleframe;
+  --qc-frame-count: 24;
+}
+
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--luotianyi-2136099 {
+  --qc-bg-border-width: 0 27.5px 0 23.5px;
+  --qc-bg-slice: 0 55 0 47 fill;
+  --qc-bg-image-width: 0 27.5px 0 23.5px;
+  --qc-bg: url("/qq-bubble/luotianyi-2136099-mirror/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/luotianyi-2136099-mirror/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2136099-mirror/bubbleframe;
+  --qc-frame-count: 24;
+}
+
+/* 洛天依 2162785：粉蓝渐变 + 星球 + 香槟塞，20 帧 */
+.qc-bubble.qc-bubble--luotianyi-2162785 {
+  color: #065688;
+  font-weight: 400;
+  text-shadow: none;
+  --qc-link-color: #d71d1d;
+  --qc-border-width: 29px 30.5px 25.5px 31.5px;
+  --qc-slice: 58 61 51 63 fill;
+  --qc-image-width: 29px 30.5px 25.5px 31.5px;
+  --qc-bg: url("/qq-bubble/luotianyi-2162785/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/luotianyi-2162785/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2162785/bubbleframe;
+  --qc-frame-count: 20;
+}
+
+.qc-msg:not(.qc-msg-self) .qc-bubble.qc-bubble--luotianyi-2162785 {
+  --qc-border-width: 29px 31.5px 25.5px 30.5px;
+  --qc-slice: 58 63 51 61 fill;
+  --qc-image-width: 29px 31.5px 25.5px 30.5px;
+  --qc-bg: url("/qq-bubble/luotianyi-2162785-mirror/static/aio_user_bg_nor@2x.png");
+  --qc-frame: url("/qq-bubble/luotianyi-2162785-mirror/bubbleframe/0001@2x.png");
+  --qc-frames-base: /qq-bubble/luotianyi-2162785-mirror/bubbleframe;
   --qc-frame-count: 20;
 }
 

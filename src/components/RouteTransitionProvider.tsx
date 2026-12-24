@@ -49,11 +49,16 @@ export default function RouteTransitionProvider() {
       // 上一次转场尚未结束时不再叠加，交给浏览器默认导航
       if (pendingResolveRef.current) return;
 
+      // 目标自身（或被点击的最内层元素）声明不参与转场时放行：
+      // 例如归档卡片里的标签 <span> 虽然位于 <a> 内，但它自带 click 处理，
+      // 捕获阶段若先接管会绕过它的 stopPropagation，导致点击标签直接跳转文章页
+      if ((event.target as Element | null)?.closest?.('[data-skip-view-transition]')) return;
+
       const anchor = (event.target as Element | null)?.closest?.('a[href]');
       if (!(anchor instanceof HTMLAnchorElement)) return;
       if (anchor.target && anchor.target !== '_self') return;
       if (anchor.hasAttribute('download')) return;
-      // 业务上明确不需要转场的链接可加此标记
+      // 业务上明确不需要转场的链接可加此标记（加在 <a> 或其内部元素上均可）
       if (anchor.dataset.skipViewTransition !== undefined) return;
 
       const url = new URL(anchor.href, window.location.href);
