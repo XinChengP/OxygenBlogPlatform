@@ -1,8 +1,9 @@
 ---
 title: "如何用腾讯应用宝安装第三方app"
 date: "2026-06-03"
+updatedAt: "2026-12-24"
 category: "技术"
-tags: ["腾讯应用宝", "安装", "第三方app", "技术", "app"]
+tags: ["腾讯", "安装", "第三方app", "技术", "app", "教程"]
 author: "歆橙"
 language: "zh-CN"
 excerpt: "万恶の资本家，要么就是不上架，要么就是有风险，****诗人吗"
