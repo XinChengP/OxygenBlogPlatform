@@ -9,7 +9,7 @@ import { categories, getRandomCoverUrl } from '@/setting/blogSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import { getAssetPath } from '@/utils/assetUtils';
 import ManifestImage from '@/components/core/ManifestImage';
-import { Calendar, ArrowRight, BookOpen, Pin, Tag, Eye, FileText, SearchX, Shuffle, MessageSquare } from 'lucide-react';
+import { Calendar, ArrowRight, BookOpen, Pin, Tag, Eye, FileText, SearchX, Shuffle, MessageSquare, Clock } from 'lucide-react';
 import live2dMessageManager, { Live2DMessageHelper } from '@/utils/live2dMessageManager';
 import PageHeader from '@/components/ui/PageHeader';
 import { usePostStats } from '@/hooks/usePostStats';
@@ -209,10 +209,10 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                     <button
                       key={category}
                       onClick={() => handleCategoryChange(category)}
-                      className={`w-full text-left px-3 py-2 rounded-md transition-colors flex items-center justify-between ${selectedCategory === category ? 'bg-primary/10 text-primary-strong-strong border border-primary/20' : 'text-muted-foreground hover:bg-primary/5 hover:text-primary-strong'}`}
+                      className={`w-full text-left px-3 py-2 rounded-md transition-colors flex items-center justify-between ${selectedCategory === category ? 'bg-primary/10 text-primary-strong border border-primary/20' : 'text-muted-foreground hover:bg-primary/5 hover:text-primary-strong'}`}
                     >
                       <span>{category === 'all' ? '全部' : category}</span>
-                      <span className="text-xs bg-primary/20 text-primary-strong-strong px-2 py-1 rounded-full">{count}</span>
+                      <span className="text-xs bg-primary/20 text-primary-strong px-2 py-1 rounded-full">{count}</span>
                     </button>
                   );
                 })}
@@ -242,8 +242,9 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
             </div>
           </aside>
 
-          {/* 主内容区 */}
-          <main className="col-span-1 lg:col-span-3">
+          {/* 主内容区：根布局已存在 <main>，此处用 <div> 避免页面嵌套两个 main 地标；
+              补 min-w-0 防御性约束，避免内部横向滚动 chip 条在 Grid 默认 min-width:auto 下撑宽列 */}
+          <div className="col-span-1 min-w-0 lg:col-span-3">
             {/* 移动端分类筛选：桌面侧栏是 hidden lg:block，小屏此前完全没有分类入口，
                 只能浏览全量文章流。这里用横向滚动 chip 条补位，与桌面侧栏共用
                 selectedCategory 状态；-mx-4 px-4 让滚动区贴到屏幕两侧边缘，
@@ -262,12 +263,12 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                       aria-pressed={isCategoryActive}
                       className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
                         isCategoryActive
-                          ? 'bg-primary/10 text-primary-strong-strong border-primary/30'
+                          ? 'bg-primary text-white border-primary shadow-sm'
                           : 'bg-card/95 text-muted-foreground border-border hover:text-primary-strong hover:border-primary/30'
                       }`}
                     >
                       {category === 'all' ? '全部' : category}
-                      <span className="ml-1.5 text-xs text-primary-strong">{count}</span>
+                      <span className={`ml-1.5 text-xs ${isCategoryActive ? 'text-white/90' : 'text-primary-strong'}`}>{count}</span>
                     </button>
                   );
                 })}
@@ -354,8 +355,9 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                             />
                           </div>
                           <div className="absolute top-3 left-3 flex items-center gap-2">
+                            {/* 置顶用白底深蓝字，与天依蓝分类胶囊拉开层级，避免两个蓝胶囊并排分不清主次 */}
                             {post.pinned && (
-                              <span className="bg-primary text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
+                              <span className="bg-white/95 text-primary-strong px-2 py-1 rounded-full text-xs sm:text-sm font-semibold backdrop-blur-sm shadow-md flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}
@@ -376,7 +378,11 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                                 {commentCounts[post.slug]}
                               </span>
                             )}
-                            <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm">{post.readTime}分钟</span>
+                            {/* 阅读时长补 Clock 小图标，与浏览量 Eye、评论图标保持同一视觉语言 */}
+                            <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm flex items-center gap-1">
+                              <Clock className="w-3 h-3" aria-hidden="true" />
+                              {post.readTime}分钟
+                            </span>
                           </div>
                         </div>
                       ) : (
@@ -404,7 +410,7 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                           </div>
                           <div className="absolute top-3 left-3 flex items-center gap-2">
                             {post.pinned && (
-                              <span className="bg-primary text-white px-2 py-1 rounded-full text-xs sm:text-sm font-medium backdrop-blur-sm shadow-lg flex items-center gap-1">
+                              <span className="bg-white/95 text-primary-strong px-2 py-1 rounded-full text-xs sm:text-sm font-semibold backdrop-blur-sm shadow-md flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> 置顶
                               </span>
                             )}
@@ -426,7 +432,10 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                                 {commentCounts[post.slug]}
                               </span>
                             )}
-                            <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm">{post.readTime}分钟</span>
+                            <span className="bg-black/60 text-white px-2 py-1 rounded-full text-xs backdrop-blur-sm flex items-center gap-1">
+                              <Clock className="w-3 h-3" aria-hidden="true" />
+                              {post.readTime}分钟
+                            </span>
                           </div>
                         </div>
                       )}
@@ -489,13 +498,13 @@ export default function ClientBlogsPage({ initialPosts, blogTotalWordCount, tagC
                 <button
                   type="button"
                   onClick={() => handleCategoryChange('all')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary-strong-strong text-sm font-medium hover:bg-primary/20 transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary-strong text-sm font-medium hover:bg-primary/20 transition-colors"
                 >
                   查看全部文章
                 </button>
               </div>
             )}
-          </main>
+          </div>
         </div>
       </div>
     </div>

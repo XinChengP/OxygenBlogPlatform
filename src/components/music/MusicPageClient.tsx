@@ -518,8 +518,9 @@ export default function MusicPageClient() {
         {/* 正在播放卡片 */}
         <MusicNowPlaying engine={engine} />
 
-        {/* 分区切换与批量操作 */}
-        <div className="mb-5 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* 分区切换与批量操作：批量按钮紧跟歌单标签左侧排列，选完歌单即可就近播放，
+            不再孤立放在最右端（原位置在首屏下方恰好落入右下角看板娘立绘区，按钮会被遮挡） */}
+        <div className="mb-5 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-start sm:gap-4">
           <div
             role="tablist"
             aria-label="音乐馆分区"

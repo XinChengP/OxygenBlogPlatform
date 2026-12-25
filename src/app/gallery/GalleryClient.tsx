@@ -538,7 +538,9 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
           transition={{ duration: 0.5, delay: 0.15 }}
         >
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground tabular-nums">
+            {/* 计数文字收进小玻璃胶囊（复用全站 glass-card-strong 令牌），
+                避免裸灰字直接压在亮色天空插画上几乎看不见 */}
+            <span className="glass-card-strong rounded-full border px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
               已展示 {visibleImages.length} / {filteredImages.length} 件作品
             </span>
             <button
@@ -600,7 +602,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
               >
                 <button
                   onClick={() => handleCategoryChange(state.selectedCategory, null)}
-                  className={`${pillBase} text-xs py-1 ${!state.selectedSubCategory ? 'bg-primary/15 text-primary-strong-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
+                  className={`${pillBase} text-xs py-1 ${!state.selectedSubCategory ? 'bg-primary/15 text-primary-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
                 >
                   全部{state.selectedCategory}
                 </button>
@@ -608,7 +610,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
                   <button
                     key={sub.slug || sub.name}
                     onClick={() => handleCategoryChange(state.selectedCategory, sub.name)}
-                    className={`${pillBase} text-xs py-1 ${state.selectedSubCategory === sub.name ? 'bg-primary/15 text-primary-strong-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
+                    className={`${pillBase} text-xs py-1 ${state.selectedSubCategory === sub.name ? 'bg-primary/15 text-primary-strong border-primary/40' : 'border-transparent text-foreground/60 hover:text-foreground'}`}
                   >
                     {sub.name}
                     {/* 浅蓝底激活态下计数跟随主色，避免灰字与底色发闷 */}
@@ -631,7 +633,7 @@ const GalleryClient = ({ initialImages, initialCategories }: GalleryClientProps)
           {(state.selectedCategory || state.selectedSubCategory) && (
             <div className="flex items-center gap-2 pt-1 text-xs text-foreground/70">
               <span>当前展区：</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong font-medium">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary-strong font-medium">
                 {state.selectedCategory}{state.selectedSubCategory ? ` · ${state.selectedSubCategory}` : ''}
               </span>
               <button

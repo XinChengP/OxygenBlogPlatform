@@ -146,30 +146,40 @@ function ClientMomentsPage({ moments, blogCount, blogTotalWordCount, blogs, cate
                   return (
                     <div
                       key={blog.id}
-                      className="rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card hover:shadow-card-hover hover:border-primary/30 overflow-hidden"
+                      className="group rounded-xl border transition-[box-shadow,border-color] duration-300 bg-card/95 border-border shadow-card hover:shadow-card-hover hover:border-primary/30 overflow-hidden"
                     >
-                      {/* 博客发布记录卡片：左侧彩色边条区分，更丰富的样式 */}
+                      {/* 博客发布记录卡片：保留左侧彩色边条区分类型，头部骨架与上方动态卡对齐
+                          （左侧图标位 + 双行文字、右侧胶囊标签、底部分隔线），避免看起来像未完成的裸列表项 */}
                       <div className="flex">
-                        {/* 左侧彩色边条 */}
-                        <div className="w-1.5 bg-gradient-to-b from-primary/80 to-primary/40 flex-shrink-0"></div>
-                        {/* 内容区域 */}
-                        <div className="p-4 flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            {/* 文章图标 */}
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                              <polyline points="14 2 14 8 20 8"></polyline>
-                              <line x1="16" y1="13" x2="8" y2="13"></line>
-                              <line x1="16" y1="17" x2="8" y2="17"></line>
-                              <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                            {/* 发布提示 */}
-                            <span className="text-xs text-muted-foreground">{blog.date} 发布了新文章</span>
+                        {/* 左侧彩色边条（略提饱和度，原浅渐变在白卡上几乎看不见） */}
+                        <div className="w-1 bg-gradient-to-b from-primary to-primary/50 flex-shrink-0"></div>
+                        {/* 内容区域：内边距与正式动态卡 p-5 保持一致 */}
+                        <div className="p-5 flex-1">
+                          <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-border/30">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {/* 文章图标圆角方块：替代动态卡头像位置，统一头部视觉锚点 */}
+                              <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary-strong flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                  <polyline points="14 2 14 8 20 8"></polyline>
+                                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                                  <polyline points="10 9 9 9 8 9"></polyline>
+                                </svg>
+                              </div>
+                              {/* 与动态卡「昵称 + 时间」对应的双行文字 */}
+                              <div className="flex flex-col">
+                                <span className="text-sm font-semibold text-foreground">发布了新文章</span>
+                                <span className="text-xs text-muted-foreground">{blog.date}</span>
+                              </div>
+                            </div>
+                            {/* 右侧类型胶囊：位置与动态卡「置顶」标签一致 */}
+                            <span className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary-strong font-medium shrink-0">文章</span>
                           </div>
-                          {/* 文章标题链接 */}
+                          {/* 文章标题链接：悬停整卡标题变品牌深蓝，替代原先一行孤立标题 */}
                           <a
                             href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/blogs/${encodeURIComponent(blog.id)}`}
-                            className="text-foreground font-semibold hover:text-primary transition-colors duration-200 line-clamp-2"
+                            className="font-heading text-base font-semibold leading-snug text-foreground group-hover:text-primary-strong transition-colors duration-200 line-clamp-2"
                           >
                             {blog.title}
                           </a>

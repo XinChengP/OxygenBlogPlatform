@@ -156,7 +156,7 @@ function SeriesBar({
           <BookOpenIcon className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
           <span className="truncate">{series} 系列</span>
         </span>
-        <span className="flex-shrink-0 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong text-[10px] font-medium tabular-nums">
+        <span className="flex-shrink-0 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-strong text-[10px] font-medium tabular-nums">
           {currentIndex >= 0 ? `${currentIndex + 1}/${articles.length}` : `共 ${articles.length} 篇`}
         </span>
 
@@ -220,7 +220,7 @@ function SeriesBar({
                       aria-current="step"
                       className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-primary/10"
                     >
-                      <span className="flex-shrink-0 w-5 h-5 rounded bg-primary/20 text-primary-strong-strong text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      <span className="flex-shrink-0 w-5 h-5 rounded bg-primary/20 text-primary-strong text-[10px] font-bold flex items-center justify-center tabular-nums">
                         {order}
                       </span>
                       <span className="flex-1 min-w-0 text-xs font-medium text-primary-strong truncate">

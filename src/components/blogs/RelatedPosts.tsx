@@ -178,7 +178,7 @@ export default function RelatedPosts({
             >
               {/* 元信息行：分类胶囊 + 阅读时长 */}
               <div className="flex items-center gap-2 mb-2.5 text-xs">
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong-strong font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong font-medium">
                   {post.category}
                 </span>
                 <span className="text-muted-foreground flex items-center gap-1">
