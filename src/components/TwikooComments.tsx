@@ -10,6 +10,7 @@ import {
   getCommentPath,
   type CommentType,
 } from '@/setting/CommentSetting';
+import { startTwikooStickerInjection } from '@/utils/twikooStickers';
 import './twikoo-theme.css';
 
 /**
@@ -156,6 +157,12 @@ export default function TwikooComments({ id, type = 'blog' }: TwikooCommentsProp
   useEffect(() => {
     if (resolvedTheme) setThemeReady(true);
   }, [resolvedTheme]);
+
+  // 天依表情并入 Twikoo 原生表情弹窗：监听评论 DOM，自动给主评论框和动态回复框注入「天依表情」分组
+  useEffect(() => {
+    if (!shouldLoad) return;
+    return startTwikooStickerInjection(wrapperRef);
+  }, [shouldLoad, path]);
 
   // 创建并初始化评论区：进入预加载范围、路径变化或主题就绪后执行
   useEffect(() => {

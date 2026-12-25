@@ -219,3 +219,36 @@
    Twikoo 的管理面板本身就是半透明黑色遮罩 + 白字的浮层设计，
    与站点配色无关，属于独立覆盖层。这里不做改造，仅保证关闭按钮可见。
    ============================================================ */
+
+/* 天依表情面板插入的图片尺寸约束：
+   只针对图床表情包目录（emoticon 或中文「表情包」路径）的图片限高为 80px 小贴纸，
+   同时作用于评论区 .tk-content 与输入框预览面板，保持宽高比，不影响其它高清插图 */
+.twikoo img[src*="emoticon/"],
+.tk-content img[src*="emoticon/"],
+.tk-content img[src*="表情包"],
+.tk-content img[src*="%E8%A1%A8%E6%83%85%E5%8C%85"],
+img[src*="emoticon/"] {
+  max-height: 80px !important;
+  width: auto !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  margin: 3px 4px !important;
+}
+
+/* Twikoo 表情面板底部标签栏横向滑动：
+   拆分多个表情包二级子分类后标签数量增多，固定单行高度并允许左右滑动，避免换行撑高标签栏遮挡表情网格 */
+.twikoo .OwO .OwO-body .OwO-bar .OwO-packages {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(102, 204, 255, 0.45) transparent;
+}
+
+.twikoo .OwO .OwO-body .OwO-bar .OwO-packages li {
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+

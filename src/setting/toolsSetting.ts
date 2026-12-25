@@ -63,6 +63,15 @@ export const availableTools: ToolItem[] = [
     group: 'site'
   },
   {
+    id: 'daily-song',
+    name: '今日歌签',
+    description: '每天启封一支天依歌签，抽一首今日宜听的歌，一键播放，大吉还有烟花彩蛋',
+    icon: 'music',
+    isActive: true,
+    path: '/tools/daily-song',
+    group: 'site'
+  },
+  {
     // 二维码生成器组件（外部开源项目，托管于 GitHub）
     id: 'qrcode-generator',
     name: '二维码生成器（demo）',
