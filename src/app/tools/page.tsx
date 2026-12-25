@@ -1,10 +1,10 @@
 /**
  * 小工具页面
- * 提供多种实用小工具
+ * 提供多种实用小工具，按归属分组筛选
  */
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   FileText,
@@ -20,23 +20,24 @@ import {
   ListChecks,
   Film,
   Gauge,
-  ExternalLink,
-  Wrench,
+  NotebookPen,
   ArrowUpRight,
   ArrowRight,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { MOTION_DISTANCE, MOTION_DURATION, MOTION_DURATION_SLOW, MOTION_STAGGER } from '@/utils/motion';
-import { useTheme } from 'next-themes';
+import { MOTION_DISTANCE, MOTION_DURATION, MOTION_EASE, MOTION_STAGGER } from '@/utils/motion';
 import {
   getActiveTools,
-  getFeaturedTools,
+  getToolsByGroup,
+  TOOL_GROUPS,
+  ToolGroup,
   ToolItem
 } from '@/setting/toolsSetting';
 import { useBackgroundStyle } from '@/hooks/useBackgroundStyle';
 import Link from 'next/link';
 import PageHeader from '@/components/ui/PageHeader';
-import { trackToolView, trackPageView } from '@/components/Analytics';
+import { trackPageView } from '@/components/Analytics';
 
 /**
  * 工具图标映射
@@ -59,15 +60,12 @@ const TOOL_ICON_MAP: Record<string, LucideIcon> = {
   'list-checks': ListChecks,
   film: Film,
   gauge: Gauge,
+  // 手写笔记 / PDF 批注类工具使用「笔记本 + 笔」线性图标，贴合书写语义
+  'notebook-pen': NotebookPen,
 };
 
 const DEFAULT_TOOL_ICON = Wrench;
 
-
-
-// 工具卡片组件
-// 文字颜色改用语义令牌（text-foreground/text-muted-foreground），
-// 不再需要 isDark 手动切换硬编码的灰色系
 interface ToolCardProps {
   tool: ToolItem;
   index: number;
@@ -94,40 +92,39 @@ function ToolCard({ tool, index }: ToolCardProps) {
   /* 统一线性图标：emoji 在不同系统渲染差异大，也压不住全站的天依蓝线条风格 */
   const Icon = TOOL_ICON_MAP[tool.icon] ?? DEFAULT_TOOL_ICON;
 
-  /* 工具卡迁入全站玻璃令牌：强档 glass-card-strong（近实底 + 细微通透），
-     与文章正文面板同档；卡量少（<10），backdrop-blur 合成开销可忽略 */
-  const getGlassStyle = (baseStyle: string) => {
-    return `${baseStyle} glass-card-strong`;
-  };
-
-  /* 右上角仓库图标入口：
-     - 站内工具取 repoUrl（源码仓库地址）
-     - 外部工具的主按钮本身就是仓库链接，复用 path 即可
-     未配置仓库地址的工具（如阵容搭配模拟器）不显示图标 */
-
-  // 仓库地址：站内工具用 repoUrl，外部工具用 path
-  const repoHref = tool.repoUrl ?? (tool.external ? tool.path : undefined);
-
-  /* 外部网站类工具（externalKind: 'site'）与 GitHub 仓库类外部工具区分展示：
-     网站类按钮文案为「前往使用」、右上角用外链图标，
-     避免把网页工具误标成「前往仓库」 */
-  const isSiteLink = tool.external && tool.externalKind === 'site';
+  /* 工具卡采用近实底 bg-card/95 与归档卡片一致：
+     卡片数量已超过 10 张，全页玻璃模糊的合成开销不划算，
+     把毛玻璃留给导航栏与浮层 */
+  const cardClass = "rounded-xl p-6 border border-border bg-card/95"
+    + " hover:shadow-card-hover hover:border-primary/30"
+    + " transition-[box-shadow,border-color] duration-300 flex flex-col";
 
   /* 底部按钮行按工具类型分流：
      - 站内工具 + repoUrl：左侧「立即使用」主按钮 + 右侧「前往仓库」次按钮并排
      - 站内工具无 repoUrl：仅「立即使用」
-     - 外部工具（external: true）：仅「前往仓库」（新标签页打开 GitHub 仓库）
+     - 外部工具（external: true）：仅「前往仓库 / 前往使用」（新标签页打开）
      外链统一加 rel="noopener noreferrer" 防止标签页劫持；
      外部链接不加 data-skip-external-guard，保持全站外链守卫统一拦截提醒 */
-  const renderActionButtons = () => {
-    // 所有按钮统一使用同一套天依蓝样式，视觉保持一致；
-    // 文字直接用主题色 text-primary（亮色模式下也是天依蓝本身），不再压深
-    const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary"
-      + " hover:bg-primary/20 hover:border-primary/70 active:bg-primary/25 active:scale-[0.98]"
-      + " transition-[background-color,border-color,transform] duration-200"
-      + " flex items-center justify-center gap-2";
+  const isSiteLink = tool.external && tool.externalKind === 'site';
 
-    // 外部工具：主按钮即工具地址，无需第二个按钮
+  /* 右上角 GitHub 图标：只给确实有 GitHub 仓库的工具显示（站内工具的 repoUrl，
+     或外部工具指向 github.com 的 path）；纯外部网站不显示 */
+  const isGitHubUrl = (url?: string) => !!url && /github\.com\//i.test(url);
+  const repoHref = [tool.repoUrl, tool.external ? tool.path : undefined].find(isGitHubUrl);
+
+  // 主操作：实心淡蓝底，视觉权重最高
+  const primaryClass = "flex-1 px-4 py-2 rounded-md border border-primary/40 bg-primary/10 text-primary"
+    + " hover:bg-primary/20 hover:border-primary/70 active:bg-primary/25 active:scale-[0.98]"
+    + " transition-[background-color,border-color,transform] duration-200"
+    + " flex items-center justify-center gap-2";
+
+  // 次操作：幽灵样式，让「立即使用」明确成为主路径
+  const secondaryClass = "flex-1 px-4 py-2 rounded-md border border-border text-muted-foreground"
+    + " hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:scale-[0.98]"
+    + " transition-[background-color,border-color,color,transform] duration-200"
+    + " flex items-center justify-center gap-2";
+
+  const renderActionButtons = () => {
     if (tool.external) {
       return (
         <a
@@ -149,7 +146,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
           <span>立即使用</span>
           <ArrowRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
         </Link>
-        {/* 次按钮：配置了源码仓库地址才显示「前往仓库」，样式与主按钮一致 */}
+        {/* 次按钮：配置了源码仓库地址才显示「前往仓库」 */}
         {tool.repoUrl && (
           <a
             href={tool.repoUrl}
@@ -159,7 +156,7 @@ function ToolCard({ tool, index }: ToolCardProps) {
             /* 可访问名称必须包含按钮上的可见文字「前往仓库」，
                否则读屏用户听到的与视觉用户看到的不一致 */
             aria-label={`前往仓库：查看 ${tool.name} 的源码仓库`}
-            className={primaryClass}
+            className={secondaryClass}
           >
             <span>前往仓库</span>
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -175,14 +172,13 @@ function ToolCard({ tool, index }: ToolCardProps) {
        flex flex-col：纵向弹性容器，配合按钮行的 mt-auto 实现按钮贴底——
        网格内同行卡片默认等高拉伸，简介长短不一时按钮行仍对齐卡片底边 */
     <motion.div
-      key={tool.id}
-      className={getGlassStyle("rounded-xl p-6 border hover:shadow-card-hover hover:border-primary/30 transition-[box-shadow,border-color] duration-300 flex flex-col")}
+      className={cardClass}
       initial={shouldReduceMotion ? false : { opacity: 0, y: MOTION_DISTANCE }}
       animate={{ opacity: 1, y: 0 }}
       /* 逐项延迟从每张 0.1s 收到 0.06s：
-         工具卡最多十来张，原参数会让末尾卡片等待超过 1 秒，
+         工具卡十来张，原参数会让末尾卡片等待超过 1 秒，
          看起来像"卡了一下"才出现 */
-      transition={{ duration: MOTION_DURATION, delay: index * MOTION_STAGGER }}
+      transition={{ duration: MOTION_DURATION, ease: MOTION_EASE, delay: index * MOTION_STAGGER }}
       whileHover={shouldReduceMotion ? undefined : { y: -3 }}
     >
       <div className="flex items-center gap-3 mb-4">
@@ -190,36 +186,38 @@ function ToolCard({ tool, index }: ToolCardProps) {
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary-strong shadow-sm">
           <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
         </span>
-        <h3 className="text-lg font-semibold text-foreground">
-          {tool.name}
-        </h3>
-        {/* 右上角源码仓库图标：配置了仓库地址才显示，灰色低调、悬停变天依蓝 */}
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-semibold text-foreground leading-snug">
+            {tool.name}
+          </h3>
+          {/* 朋友作品把署名提到标题下方并加强对比，让这组卡片一眼看出是谁做的 */}
+          {tool.group === 'friends' && tool.author && (
+            <p className="text-xs text-primary-strong mt-0.5">
+              {tool.author}
+            </p>
+          )}
+        </div>
+        {/* 右上角源码仓库图标：有 GitHub 仓库才显示，灰色低调、悬停变天依蓝 */}
         {repoHref && (
           <a
             href={repoHref}
             target="_blank"
             rel="noopener noreferrer"
-            title={isSiteLink ? '打开外部网站' : '查看源码仓库'}
-            aria-label={isSiteLink ? `打开 ${tool.name} 外部网站` : `查看 ${tool.name} 的源码仓库`}
+            title="查看源码仓库"
+            aria-label={`查看 ${tool.name} 的源码仓库`}
             className="ml-auto p-2 rounded-md text-muted-foreground
                        hover:text-primary hover:bg-primary/10
                        transition-colors duration-200"
           >
-            {/* 网站类外链用外链图标，GitHub 仓库继续用 GitHub 图标 */}
-            {isSiteLink ? (
-              <ExternalLink className="w-5 h-5" strokeWidth={1.8} aria-hidden="true" />
-            ) : (
-              <GitHubIcon className="w-5 h-5" />
-            )}
+            <GitHubIcon className="w-5 h-5" />
           </a>
         )}
       </div>
-      {/* 配置了作者时收紧简介下间距，避免简介与作者行之间出现多余空白 */}
       <p className={`text-sm text-muted-foreground ${tool.author ? 'mb-1' : 'mb-4'}`}>
         {tool.description}
       </p>
-      {/* 作者署名：仅配置了 author 的工具展示，未配置的工具不占额外高度 */}
-      {tool.author && (
+      {/* 作者署名：仅非「盆友们的」分组配置了 author 的工具展示，避免标题下重复出现 */}
+      {tool.author && tool.group !== 'friends' && (
         <p className="text-xs text-muted-foreground mb-4">
           作者：{tool.author}
         </p>
@@ -234,86 +232,93 @@ function ToolCard({ tool, index }: ToolCardProps) {
 }
 
 export default function ToolsPage() {
-  const { resolvedTheme } = useTheme();
   const { containerStyle } = useBackgroundStyle('tools');
+  const [activeGroup, setActiveGroup] = useState<ToolGroup | 'all'>('all');
+
+  // 页面数据只算一次，避免重复过滤
+  const activeTools = useMemo(() => getActiveTools(), []);
+  const groupCounts = useMemo(() => {
+    const counts: Record<ToolGroup, number> = { site: 0, github: 0, friends: 0 };
+    activeTools.forEach((tool) => { counts[tool.group] += 1; });
+    return counts;
+  }, [activeTools]);
+
+  const visibleTools = useMemo(
+    () => activeGroup === 'all' ? activeTools : getToolsByGroup(activeGroup),
+    [activeGroup, activeTools],
+  );
 
   // 小工具页面浏览统计 - 在组件挂载时上报
   useEffect(() => {
     // 延迟上报，确保 SDK 已加载
     const timer = setTimeout(() => {
       trackPageView('小工具首页', {
-        toolCount: getActiveTools().length
+        toolCount: activeTools.length
       });
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, []);
-
-  const isDark = resolvedTheme === 'dark';
-
-  // 页面数据：特色工具与普通工具分开渲染，避免重复展示
-  const featuredTools = getFeaturedTools();
-  // 普通工具 = 全部激活工具排除已在特色区展示的
-  const normalTools = getActiveTools().filter(tool => !tool.featured);
+  }, [activeTools.length]);
 
   return (
     <main
-      className={`min-h-screen transition-colors duration-300 ${isDark ? 'dark' : ''} ${containerStyle.className}`}
+      className={`min-h-screen transition-colors duration-300 ${containerStyle.className}`}
       style={containerStyle.style}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         {/* 页面标题 */}
         <PageHeader
           title="小工具"
-          description="超绝小工具"
+          description="在线即用的小工具与开源项目，全部免费使用"
           size="lg"
-          className="mb-12"
+          className="mb-10"
         />
 
-        {/* 主内容区（移除分类侧边栏后改为全宽单列布局）
-            静态导出时不要用 initial opacity:0 门控正文：
-            慢网/弱设备水合前整页会是空白，LCP 也被推后。
-            这里直接从最终状态渲染，卡片自身仍有轻微的入场位移。 */}
-        <motion.main
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: MOTION_DURATION_SLOW, delay: 0.2 }}
-        >
-          {/* 工具统计信息 */}
-          <div className="mb-8">
-            <p className="text-sm text-muted-foreground">
-              共收录 {getActiveTools().length} 个实用工具，更多工具持续开发中
-            </p>
+        {/* 分组筛选：按「谁做的 / 入口在哪」划分，替代已失效的特色/普通两档 */}
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="工具分组筛选">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeGroup === 'all'}
+              onClick={() => setActiveGroup('all')}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors duration-200 ${
+                activeGroup === 'all'
+                  ? 'bg-primary/15 border-primary/50 text-primary-strong'
+                  : 'bg-card/80 border-border text-muted-foreground hover:text-primary hover:border-primary/30'
+              }`}
+            >
+              全部 <span className="opacity-70">{activeTools.length}</span>
+            </button>
+            {TOOL_GROUPS.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={activeGroup === group.id}
+                onClick={() => setActiveGroup(group.id)}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors duration-200 ${
+                  activeGroup === group.id
+                    ? 'bg-primary/15 border-primary/50 text-primary-strong'
+                    : 'bg-card/80 border-border text-muted-foreground hover:text-primary hover:border-primary/30'
+                }`}
+              >
+                {group.label} <span className="opacity-70">{groupCounts[group.id]}</span>
+              </button>
+            ))}
           </div>
+          <p className="text-sm text-muted-foreground shrink-0">
+            当前显示 {visibleTools.length} / {activeTools.length} 个工具
+          </p>
+        </div>
 
-          {/* 特色工具展示 */}
-          {featuredTools.length > 0 && (
-            <div className="mb-10">
-              {/* 卡片标题是 h3，这里补一个 h2 承接 h1 → h3，避免标题层级跳级 */}
-              <h2 className="sr-only">特色工具</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {featuredTools.map((tool, index) => (
-                  <ToolCard key={tool.id} tool={tool} index={index} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 普通工具展示区域（排除特色工具后的剩余激活工具） */}
-          {normalTools.length > 0 && (
-            <div>
-              <h2 className="sr-only">全部工具</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {normalTools.map((tool, index) => (
-                  <ToolCard key={tool.id} tool={tool} index={index} />
-                ))}
-              </div>
-            </div>
-          )}
-        </motion.main>
+        {/* 统一网格：不再区分特色区与普通区的列数与间距 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {visibleTools.map((tool, index) => (
+            <ToolCard key={tool.id} tool={tool} index={index} />
+          ))}
+        </div>
       </div>
-
-
     </main>
   );
 }

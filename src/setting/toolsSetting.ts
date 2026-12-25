@@ -1,3 +1,12 @@
+// 工具归属分组：按「谁做的 / 入口在哪」划分，而非主观的「特色 / 普通」
+export type ToolGroup = 'site' | 'github' | 'friends';
+
+export const TOOL_GROUPS: ReadonlyArray<{ id: ToolGroup; label: string }> = [
+  { id: 'site', label: '本站工具' },
+  { id: 'github', label: 'GitHub' },
+  { id: 'friends', label: '盆友们的' },
+];
+
 // 工具项接口
 export interface ToolItem {
   id: string;
@@ -10,7 +19,7 @@ export interface ToolItem {
   externalKind?: 'repo' | 'site'; // 外部链接类型：repo=GitHub 仓库（默认），site=外部网站工具（按钮文案与图标更贴合「使用」语义）
   author?: string; // 工具作者署名（可选），配置后会在卡片简介下方展示
   repoUrl?: string; // 站内工具对应的源码仓库地址（外部工具直接用 path，无需配置）
-  featured?: boolean; // 是否为特色工具
+  group: ToolGroup; // 归属分组：site=本站在线工具，github=本人开源仓库，friends=朋友们的作品
 }
 
 // 可用工具配置
@@ -23,7 +32,7 @@ export const availableTools: ToolItem[] = [
     isActive: true,
     path: '/tools/markdown-editor',
     repoUrl: 'https://github.com/XinChengP/Markdown-Editor',
-    featured: true
+    group: 'site'
   },
   {
     id: 'pinyin-converter',
@@ -33,7 +42,7 @@ export const availableTools: ToolItem[] = [
     isActive: true,
     path: '/tools/pinyin-converter',
     repoUrl: 'https://github.com/XinChengP/Pinyin-converter',
-    featured: true
+    group: 'site'
   },
   {
     id: 'roco-team',
@@ -42,7 +51,7 @@ export const availableTools: ToolItem[] = [
     icon: 'gamepad',
     isActive: true,
     path: '/tools/roco-team',
-    featured: true
+    group: 'site'
   },
   {
     id: 'guess-song',
@@ -51,31 +60,18 @@ export const availableTools: ToolItem[] = [
     icon: 'music',
     isActive: true,
     path: '/tools/guess-song',
-    featured: true
-  },
-  {
-    // 洛克王国页游天梯宠物速度表（外部网页工具，托管于 TRAE 站点，非 GitHub 仓库）
-    // 标记 featured 使其进入上方特色工具区，并紧跟「天依猜歌」之后展示
-    id: 'roco-speed-sheet',
-    name: '洛克王国天梯速度表',
-    description: '汇总天梯常用宠物 5 种速度口径，支持按魔力值筛选与宠物名搜索，附性格推荐',
-    icon: 'gauge',
-    isActive: true,
-    path: 'https://37qiv0oyfmi7fijqksx.traesite.cn/',
-    external: true,
-    externalKind: 'site',
-    author: '@武媚娘望城头',
-    featured: true
+    group: 'site'
   },
   {
     // 二维码生成器组件（外部开源项目，托管于 GitHub）
     id: 'qrcode-generator',
     name: '二维码生成器（demo）',
-    description: '文本/URL 生成二维码（）',
+    description: '文本 / URL 生成二维码',
     icon: 'qrcode',
     isActive: true,
     path: 'https://github.com/XinChengP/Qrcode-generator',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // CNC G 代码生成工具（外部开源项目，托管于 GitHub）
@@ -85,17 +81,19 @@ export const availableTools: ToolItem[] = [
     icon: 'cog',
     isActive: true,
     path: 'https://github.com/XinChengP/G-code-generation-tool',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // 原神原琴 MIDI 转按键工具（外部开源项目，托管于 GitHub）
     id: 'midigenshin',
-    name: '自 动 弹 原 琴',
+    name: '自动弹原琴',
     description: '将 MIDI 乐曲自动转换为《原神》PC 端原琴可弹的按键时序',
     icon: 'piano',
     isActive: true,
     path: 'https://github.com/XinChengP/MidiGenshin',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // B站弹幕爬取工具（外部开源项目，托管于 GitHub）
@@ -105,17 +103,19 @@ export const availableTools: ToolItem[] = [
     icon: 'message',
     isActive: true,
     path: 'https://github.com/XinChengP/bilibili-danmu',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
-    // 洛天依图床管理工具（外部开源项目，作者 Eiheir，托管于 GitHub）
+    // 洛天依图床管理工具（本人小号 Eiheir 的开源项目，托管于 GitHub）
     id: 'luo-tianyi-image',
-    name: '图床管理工具（内含洛佬精美图片）',
-    description: '图床管理工具，支持批量上传、自动分类、哈希去重与 Git 自动推送',
+    name: '图床管理工具',
+    description: '图床管理工具，内含洛佬精美图片，支持批量上传、自动分类、哈希去重与 Git 自动推送',
     icon: 'images',
     isActive: true,
     path: 'https://github.com/Eiheir/Luo_Tianyi_Image',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // Free-Dmde 数据恢复工具集（外部开源项目，托管于 GitHub）
@@ -125,17 +125,19 @@ export const availableTools: ToolItem[] = [
     icon: 'hard-drive',
     isActive: true,
     path: 'https://github.com/XinChengP/Free-Dmde',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // 任务清单（外部开源项目，托管于 GitHub，Windows / Android 双端 Flutter 应用）
     id: 'todo-list',
-    name: '任务清单（Windows / Android）',
-    description: '双端任务清单应用，字段级 Last-Write-Wins 增量同步，后端基于 Cloudflare Workers',
+    name: '任务清单',
+    description: 'Windows / Android 双端任务清单应用，字段级 Last-Write-Wins 增量同步，后端基于 Cloudflare Workers',
     icon: 'list-checks',
     isActive: true,
     path: 'https://github.com/XinChengP/todo-list',
-    external: true
+    external: true,
+    group: 'github'
   },
   {
     // 洛克王国资源提取工具（外部开源项目，托管于 GitHub）
@@ -145,7 +147,34 @@ export const availableTools: ToolItem[] = [
     icon: 'film',
     isActive: true,
     path: 'https://github.com/XinChengP/RocoCoverTool',
-    external: true
+    external: true,
+    group: 'github'
+  },
+  {
+    // 洛克王国页游天梯宠物速度表（外部网站工具，作者 @武媚娘望城头，非本人项目）
+    id: 'roco-speed-sheet',
+    name: '洛克王国天梯速度表',
+    description: '汇总天梯常用宠物 5 种速度口径，支持按魔力值筛选与宠物名搜索，附性格推荐',
+    icon: 'gauge',
+    isActive: true,
+    path: 'https://37qiv0oyfmi7fijqksx.traesite.cn/',
+    external: true,
+    externalKind: 'site',
+    author: '@武媚娘望城头',
+    group: 'friends'
+  },
+  {
+    // InkNote 手写笔记与 PDF 标注应用（朋友 Allenwdk 的开源项目，C# / WinUI 3，托管于 GitHub）
+    // 定位为 Windows 离线学习工具：无需账号、无联网校验与遥测，归入「盆友们的」
+    id: 'inknote',
+    name: 'InkNote 手写笔记',
+    description: 'Windows 平台离线手写笔记与 PDF 批注工具，支持压感书写、荧光标注、闪卡复习与 PDF 导出，免登录无遥测',
+    icon: 'notebook-pen',
+    isActive: true,
+    path: 'https://github.com/Allenwdk/InkNote',
+    external: true,
+    author: '@Allenwdk',
+    group: 'friends'
   },
 ];
 
@@ -154,7 +183,7 @@ export const getActiveTools = (): ToolItem[] => {
   return availableTools.filter(tool => tool.isActive);
 };
 
-// 获取特色工具（仅返回已激活的特色工具）
-export const getFeaturedTools = (): ToolItem[] => {
-  return availableTools.filter(tool => tool.featured && tool.isActive);
+// 按归属分组获取已激活的工具
+export const getToolsByGroup = (group: ToolGroup): ToolItem[] => {
+  return availableTools.filter(tool => tool.isActive && tool.group === group);
 };
