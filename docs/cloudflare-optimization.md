@@ -5,8 +5,8 @@
 
 ## 0. 现状实测
 
-- HTML：Cloudflare 代理，命中缓存时 TTFB ~250ms（HKG 边缘），MISS 回源 GitHub Pages（japaneast）约 600ms。
-- **全站统一 `Cache-Control: max-age=14400`**（4 小时），包括带内容哈希的 `/_next/static/*` 与图片。
+- HTML：**不缓存**（Cache Rule `html-no-cache` 设为 Bypass cache），每次请求都回源 GitHub Pages（japaneast，约 600ms）；浏览器侧由响应头规则压到 5 分钟。
+- 静态资源与媒体分层缓存：`/_next/static/*` 1 年 immutable；图片/媒体目录 31 天；`sw.js` 边缘 5 分钟；`/rss.xml`、`/sitemap.xml`、`/search-index.json` 边缘 1 小时。
 - JS 返回 `gzip`，CSS 返回 `br`；图片未开边缘格式转换（`Accept: image/webp` 下 PNG 仍原样返回）。
 - 域名同时存在 A / AAAA 记录（IT 之家测得 IPv6 指向 Cloudflare）。
 
@@ -26,8 +26,8 @@
 ### 规则 2：图片与大媒体目录
 
 - **When**: `http.request.uri.path matches "^/(_responsive|Blogabout|Momentsabout|aboutme|LTY_Picture|music|friendlink|assets|roco-icons)/"`
-- **Edge TTL**: 1 month
-- **Browser TTL**: 30 days
+- **Edge TTL**: 31 days（2678400 秒）
+- **Browser TTL**: 31 days（2678400 秒）
 
 ### 规则 3：`sw.js` 例外（反而不能长缓存）
 
@@ -35,18 +35,28 @@
 - **Cache eligibility**: Eligible
 - **Edge TTL**: 5 minutes；**Browser TTL**: 尊重源站（GitHub Pages 默认 600s）
 
-Service Worker 文件如果被浏览器强缓存 4 小时，SW 版本更新会延迟最多 4 小时才被发现。
+Service Worker 文件如果被浏览器长缓存，SW 版本更新会延迟很久才被发现。
 
-### 规则 4：HTML 页面
+### 规则 4：HTML 页面（不缓存）
 
 - **When**: `not http.request.uri.path contains "."`（无扩展名路径，兜底，放在最后）
-- **Edge TTL**: 4 hours
-- **Browser TTL**: 5 minutes
+- **Cache eligibility**: **Bypass cache**（`cache: false`）
 
-> 2026-12-10 实测：无论是本规则的 Browser TTL，还是 Zone 级「Browser Cache TTL」，
-> 都不会改写源站 GitHub Pages 下发的 `Cache-Control: max-age=600`，
-> 浏览器仍按 10 分钟缓存。真正生效的是第 2 节的 `html-browser-5m` 响应头转换规则，
-> 本规则只负责边缘缓存 4 小时。
+> 2026-12-18 起 HTML 明确不缓存：每次请求直接回源 GitHub Pages，保证内容永远最新，
+> 不依赖部署后的 purge，也避免访客看到旧页面。代价是 HTML 无法享受边缘命中（TTFB 约 600ms）。
+> 浏览器侧缓存由第 2 节的 `html-browser-5m` 响应头转换规则压到 5 分钟
+> （2026-12-10 实测：无论是 Cache Rules 的 Browser TTL 还是 Zone 级「Browser Cache TTL」，
+> 都不会改写源站 GitHub Pages 下发的 `Cache-Control: max-age=600`，必须靠响应头转换覆盖）。
+
+### 规则 5：订阅与搜索索引
+
+- **When**: `http.request.uri.path eq "/rss.xml" or http.request.uri.path eq "/sitemap.xml" or http.request.uri.path eq "/search-index.json"`
+- **Cache eligibility**: Eligible for cache
+- **Edge TTL**: Ignore origin Cache-Control → 1 hour
+- **Browser TTL**: Respect origin（GitHub Pages 下发 `max-age=600`）
+
+`.xml` / `.json` 不在 Cloudflare 默认缓存扩展名列表里，不配规则会一直是 `DYNAMIC`、每次回源。
+这几个文件更新频率低、体积较大，边缘缓存 1 小时收益明显。
 
 ## 2. Response Header Transform Rule（改写响应头）
 
@@ -73,6 +83,17 @@ Service Worker 文件如果被浏览器强缓存 4 小时，SW 版本更新会�
 且实测 Cache Rules 的 Browser TTL 不会改写它，只能靠响应头转换强制覆盖。
 排除 `/api/` 是为了不干扰互动接口自身的 `no-store` 策略。
 
+### 规则 C：图片目录错误响应不缓存（Cache Response Rules）
+
+Cloudflare 的 Cache Rules 只能按请求属性匹配，无法按响应状态码过滤，所以 404 要单独用
+**Cache Response Rules**（`http_response_cache_settings` 阶段，Free 计划可用，最多 10 条）处理：
+
+- **When**: `http.response.code ge 400` 且路径命中第 1 节规则 2 的 9 个图片/媒体目录
+- **Action**: `set_cache_control` → `no-store`
+
+这样图片不存在时返回 `Cache-Control: no-store`、`cf-cache-status: BYPASS`，
+边缘和浏览器都不会把 404 缓存 31 天；正常 200 图片不受影响。
+
 ## 3. Speed 开关
 
 **Speed → Optimization**：
@@ -86,23 +107,15 @@ Service Worker 文件如果被浏览器强缓存 4 小时，SW 版本更新会�
 | Polish | Pro 计划可选 | 自动 WebP/AVIF 转换；本项目已用构建期 sharp 替代，非必需 |
 | Rocket Loader | **不要开** | 会延迟真实脚本执行，与 Next 水合不兼容 |
 
-## 4. 部署后自动 purge HTML
+## 4. 部署后自动 purge HTML（已移除）
 
-工作流已在 `.github/workflows/deploy.yml` 的 deploy job 末尾添加 `Purge Cloudflare HTML cache` 步骤。
-需要到仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加：
+2026-12-18 起 HTML 已改为 Bypass cache，每次请求直接回源，部署完成后线上立刻就是新页面，无需 purge。
+2026-12-26 已移除 `.github/workflows/deploy.yml` 中的 `Purge Cloudflare HTML cache` 步骤与
+`scripts/purge-cloudflare-html.mjs` 脚本。
 
-| Secret | 获取方式 |
-|--------|----------|
-| `CLOUDFLARE_ZONE_ID` | Cloudflare 面板 → 站点 overview 页右侧 Zone ID |
-| `CLOUDFLARE_API_TOKEN` | My Profile → API Tokens → Create Token → 模板 "Zone.Cache Purge"（资源：Zone，范围：本站） |
-
-脚本（`scripts/purge-cloudflare-html.mjs`）会：
-
-1. 部署完成后拉取 `https://blog.xinchengp.cn/sitemap.xml` 拿到全站页面清单
-2. 分批（30 URL/次）调用 `purge_cache` API 只清 HTML——静态资源不受影响
-3. 未配置 secret 时静默跳过，不影响部署
-
-这样搭配第 1 节缓存规则：HTML 高收益缓存 + 部署即刷新。
+> 仓库 Secrets 中的 `CLOUDFLARE_ZONE_ID` / `CLOUDFLARE_API_TOKEN` 仍被
+> `.github/workflows/fix-managed-robots.yml` 使用，不要删除。
+> 若将来把 HTML 改回边缘缓存，需要恢复 purge 步骤（按 sitemap 分批调用 `purge_cache` API，单次最多 30 条 URL）。
 
 ## 5. IPv6 诊断（暂不改动）
 
@@ -135,19 +148,19 @@ Cloudflare 同时下发 A/AAAA。国内部分运营商/省份的 IPv6 到 Cloudf
 
 - [ ] `curl -sSI https://blog.xinchengp.cn/_next/static/chunks/<某个JS>.js` → `Cache-Control: public, max-age=31536000, immutable`，`cf-cache-status: HIT`
 - [ ] `curl -sSI https://blog.xinchengp.cn/sw.js` → 浏览器缓存 ≤ 10 分钟
-- [ ] `curl -sSI https://blog.xinchengp.cn/` → `Cache-Control: public, max-age=300`，且不再返回 `Expires`
-- [ ] `curl -sSI https://blog.xinchengp.cn/` → `cf-cache-status` 为 `HIT`（部署 purge 后首次为 `MISS`，属正常）
-- [ ] 部署一次 → Actions 日志里 `[purge] ... purge 成功`
+- [ ] `curl -sSI https://blog.xinchengp.cn/` → `Cache-Control: public, max-age=300`，且不再返回 `Expires`；`cf-cache-status: DYNAMIC`（HTML 不缓存属预期）
+- [ ] `curl -sSI https://blog.xinchengp.cn/rss.xml`（`/sitemap.xml`、`/search-index.json` 同理）→ 首次 `MISS`，再次请求 `HIT` 且 `Age` 增长
+- [ ] `curl -sSI https://blog.xinchengp.cn/LTY_Picture/<不存在的图>.png` → `404` 且 `Cache-Control: no-store`、`cf-cache-status: BYPASS`
+- [ ] 部署一次 → 无需 purge，直接访问线上即为新页面
 - [ ] DevTools → Network → 弱网 3G 回访任意页面 → 大部分请求来自 disk cache / Service Worker
 - [ ] 慢设备访问 `/cdn-cgi/trace` 对比 colo / ip 字段
 
 **仍然看到旧页面时按顺序排查**：
 
 1. 浏览器本地：`Ctrl+F5` 强刷，或用无痕窗口；DevTools → Network 勾选 Disable cache。
-2. 边缘缓存：`curl -sSI` 看 `cf-cache-status`，若为 `HIT` 且内容旧，说明部署后的 purge 没执行成功。
-3. purge 凭据：仓库 Settings → Secrets 确认 `CLOUDFLARE_ZONE_ID`、`CLOUDFLARE_API_TOKEN` 已配置，
-   再查 Actions 日志里有没有 `[purge] ... 成功`；未配置时脚本会静默跳过，不影响部署。
-4. 单页手动刷新：Cloudflare 面板 Caching → Configuration → Purge Cache → Custom Purge，填完整 URL。
+   HTML 已不缓存，边缘不会再返回旧 HTML；看到旧页面基本是浏览器或 Service Worker 的本地缓存。
+2. Service Worker：DevTools → Application → Service Workers → Unregister 后刷新。
+3. 静态资源：带 hash 的 `_next/static/*` 文件名随内容变化，不存在旧资源问题。
 
 ## 9. 已完成（无需再配置的代码侧优化备忘）
 
