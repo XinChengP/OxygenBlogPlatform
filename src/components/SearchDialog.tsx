@@ -10,7 +10,7 @@ import {
   Search, X, FileText, Loader2, CornerDownLeft, Command,
   Moon, Shuffle, Sparkles, Disc3, Music2, Headphones, History,
   Image as ImageIcon, MessageCircle, MessageSquare, Wrench,
-  ScrollText, Link2, Home, Clock,
+  ScrollText, Link2, Home, Clock, Share2, RefreshCw, ExternalLink,
 } from 'lucide-react';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { Z_INDEX } from '@/utils/zIndex';
@@ -25,6 +25,25 @@ const MAX_RESULTS = 8;
 
 /** 空搜索态展示的「最新文章」条数 */
 const RECENT_COUNT = 5;
+
+/** 从路径名中提取文章 slug（排除 /blogs 列表页），自动解码中文 */
+function getSlugFromPathname(pathname: string | null): string | null {
+  if (!pathname) return null;
+  const match = pathname.match(/\/blogs\/([^/?#]+)/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/** 随机美图浮层的数据结构 */
+interface RandomGalleryImage {
+  src: string;
+  title: string;
+  category: string;
+}
 
 /** 正文命中片段的截取半径（命中位置前后各取多少字符） */
 const SNIPPET_RADIUS = 60;
@@ -210,6 +229,60 @@ export default function SearchDialog() {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const previousPathnameRef = useRef(pathname);
 
+  // 随机画廊美图浮层状态与候选池缓存（避免「换一张」重复请求图床清单）
+  const [randomImageOpen, setRandomImageOpen] = useState(false);
+  const [randomImage, setRandomImage] = useState<RandomGalleryImage | null>(null);
+  const [randomImageLoading, setRandomImageLoading] = useState(false);
+  const galleryPoolRef = useRef<RandomGalleryImage[]>([]);
+  // 指令执行后的轻提示文案
+  const [toastText, setToastText] = useState<string | null>(null);
+
+  // 轻提示自动消失
+  useEffect(() => {
+    if (!toastText) return;
+    const timer = window.setTimeout(() => setToastText(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [toastText]);
+
+  /** 拉取画廊候选池并随机抽一张非表情包美图 */
+  const pickRandomGalleryImage = useCallback(async () => {
+    setRandomImageLoading(true);
+    try {
+      if (galleryPoolRef.current.length === 0) {
+        const { fetchRemoteImagesWithFallback } = await import('@/utils/galleryShared');
+        const images = await fetchRemoteImagesWithFallback();
+        galleryPoolRef.current = images
+          .filter((img) => img.src && img.category !== '表情包')
+          .map((img) => ({
+            src: img.src,
+            title: img.alt || '画廊作品',
+            category: img.subCategory || img.category || '精选',
+          }));
+      }
+      const pool = galleryPoolRef.current;
+      if (pool.length > 0) {
+        let next = pool[Math.floor(Math.random() * pool.length)];
+        // 池子大于 1 张时避免「换一张」连续抽到同一张
+        if (pool.length > 1 && randomImage && next.src === randomImage.src) {
+          next = pool[(pool.indexOf(next) + 1) % pool.length];
+        }
+        setRandomImage(next);
+      } else {
+        setToastText('画廊暂时没有可抽取的图片');
+      }
+    } catch {
+      setToastText('画廊图片加载失败，请稍后再试');
+    } finally {
+      setRandomImageLoading(false);
+    }
+  }, [randomImage]);
+
+  const openRandomImage = useCallback(() => {
+    setIsOpen(false);
+    setRandomImageOpen(true);
+    void pickRandomGalleryImage();
+  }, [pickRandomGalleryImage]);
+
   useBodyScrollLock(isOpen);
 
   /** fuse 实例：索引加载完成后重建 */
@@ -366,6 +439,32 @@ export default function SearchDialog() {
         },
       },
       {
+        id: 'random-image',
+        title: '随机看一张天依美图',
+        keywords: ['看图', '美图', '随机图片', '随机美图', '插画', '画廊随机', '盲盒图'],
+        description: '从图床画廊里抽一张美图直接欣赏',
+        icon: ImageIcon,
+        run: () => openRandomImage(),
+      },
+      {
+        id: 'copy-share',
+        title: '复制当前文章分享文案',
+        keywords: ['分享文案', '复制标题', '标题链接', '推荐文章', 'share'],
+        description: '生成「标题 + 链接」并复制到剪贴板',
+        icon: Share2,
+        run: async () => {
+          const slug = getSlugFromPathname(pathname);
+          const currentPost = slug && index ? index.find((i) => i.slug === slug) : undefined;
+          const title = currentPost?.title || document.querySelector('h1')?.textContent?.trim() || document.title;
+          const text = slug
+            ? `推荐一篇不错的文章：《${title}》\n${window.location.href}`
+            : `${document.title}\n${window.location.href}`;
+          await copyToClipboard(text).catch(() => false);
+          closeDialog();
+          setToastText('已复制分享文案，去粘贴给朋友吧～');
+        },
+      },
+      {
         id: 'back-home',
         title: '回到首页',
         keywords: ['首页', '主页', 'home'],
@@ -374,7 +473,7 @@ export default function SearchDialog() {
         run: () => jump('/'),
       },
     ];
-  }, [closeDialog, index, router]);
+  }, [closeDialog, index, openRandomImage, pathname, router]);
 
   /** 根据当前输入匹配的指令：无输入时给精选指令，有输入时按标题/关键词匹配（最多 4 条） */
   const matchedCommands = useMemo<CommandDef[]>(() => {
@@ -399,16 +498,23 @@ export default function SearchDialog() {
   const entries = useMemo<DialogEntry[]>(() => {
     const q = query.trim();
     const list: DialogEntry[] = [];
-    matchedCommands.forEach((command, idx) => {
-      list.push({ kind: 'command', command, groupLabel: idx === 0 ? '快捷指令' : undefined });
-    });
-    if (!index) return list;
 
-    if (!q) {
+    // 空输入默认态：最新文章放在最上面，快捷指令放在下方
+    if (!q && index) {
       index.slice(0, RECENT_COUNT).forEach((item, idx) => {
         list.push({ kind: 'post', item, groupLabel: idx === 0 ? '最新文章' : undefined });
       });
-    } else {
+      matchedCommands.forEach((command, idx) => {
+        list.push({ kind: 'command', command, groupLabel: idx === 0 ? '快捷指令' : undefined });
+      });
+      return list;
+    }
+
+    // 有搜索词（或索引尚未加载完成时）：匹配指令在前，文章结果在后
+    matchedCommands.forEach((command, idx) => {
+      list.push({ kind: 'command', command, groupLabel: idx === 0 ? '快捷指令' : undefined });
+    });
+    if (index && q) {
       results.forEach((r, idx) => {
         list.push({
           kind: 'post',
@@ -741,10 +847,24 @@ export default function SearchDialog() {
     );
   };
 
+  // 随机美图浮层打开时支持 Esc 关闭
+  useEffect(() => {
+    if (!randomImageOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setRandomImageOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [randomImageOpen]);
+
   // 后台页面不提供前台搜索
   if (isAdminRoute) return null;
 
   return (
+    <>
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -897,5 +1017,128 @@ export default function SearchDialog() {
         </motion.div>
       )}
     </AnimatePresence>
+
+      {/* 随机天依美图浮层（由「随机看一张天依美图」指令唤起） */}
+      <AnimatePresence>
+        {randomImageOpen && (
+          <motion.div
+            key="random-gallery-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+            style={{ zIndex: Z_INDEX.modalBackdrop }}
+            onClick={() => setRandomImageOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="随机画廊美图"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: -10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -10 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="glass-card-strong w-full max-w-3xl overflow-hidden rounded-2xl border ring-1 ring-primary/15"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-border/40 px-5 py-3.5">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <ImageIcon className="h-4 w-4 text-primary" />
+                  <span>随机画廊美图</span>
+                  {randomImage && (
+                    <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                      {randomImage.category}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRandomImageOpen(false)}
+                  aria-label="关闭美图浮层"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground/60 transition-colors hover:bg-primary/10 hover:text-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex min-h-[280px] items-center justify-center bg-black/5 p-3">
+                {randomImage && !randomImageLoading ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={randomImage.src}
+                    alt={randomImage.title}
+                    className="max-h-[65vh] max-w-full rounded-xl object-contain shadow-card"
+                  />
+                ) : (
+                  <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    正在从图床挑一张好看的图片…
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 px-5 py-3.5">
+                <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{randomImage?.title || ''}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void pickRandomGalleryImage()}
+                    disabled={randomImageLoading}
+                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4ab5f0] to-[#66ccff] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${randomImageLoading ? 'animate-spin' : ''}`} />
+                    换一张
+                  </button>
+                  {randomImage && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void copyToClipboard(randomImage.src).catch(() => false);
+                          setToastText('图片链接已复制～');
+                        }}
+                        className="flex items-center gap-1 rounded-xl border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs text-foreground transition hover:bg-primary/10"
+                      >
+                        <Link2 className="h-3.5 w-3.5 text-primary" /> 复制链接
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRandomImageOpen(false);
+                          router.push('/gallery/');
+                        }}
+                        className="flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:text-primary"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" /> 去画廊
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 轻提示浮条（复制成功等操作反馈） */}
+      <AnimatePresence>
+        {toastText && (
+          <motion.div
+            key="command-toast"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.18 }}
+            className="glass-card-strong fixed top-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium text-foreground"
+            style={{ zIndex: Z_INDEX.modal + 20 }}
+            role="status"
+          >
+            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+            {toastText}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

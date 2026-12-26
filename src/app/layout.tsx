@@ -15,6 +15,7 @@ import RouteTransitionProvider from "@/components/RouteTransitionProvider";
 import Live2DDynamicLoader from "@/components/Live2DDynamicLoader";
 import MusicPlayerController from "@/components/MusicPlayerController";
 import LazySearchDialog from "@/components/LazySearchDialog";
+import ClickRippleEffect from "@/components/ClickRippleEffect";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import { getAssetPath } from "@/utils/assetUtils";
 import { generateCSPString, productionCSP, developmentCSP } from "@/utils/cspConfig";
@@ -453,6 +454,8 @@ export default function RootLayout({
                 <RouteTransitionProvider />
                 {/* 站内搜索弹窗 - Ctrl+K 或导航栏按钮唤起（首次唤起时才加载代码） */}
                 <LazySearchDialog />
+                {/* 指尖扩散涟漪点击特效 - 全站生效，后台与减少动画偏好下自动豁免 */}
+                <ClickRippleEffect />
               </SmoothScrollProvider>
             </NavigationVisibilityProvider>
           </ThemeProvider>
